@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import AdminPage from './pages/AdminPage'
 import DashboardPage from './pages/DashboardPage'
@@ -7,19 +7,22 @@ import LoginPage from './pages/LoginPage'
 import MyPage from './pages/MyPage'
 import PracticePage from './pages/PracticePage'
 import SignupPage from './pages/SignupPage'
+import { practicePath, problemPoolAfterAuth } from './productRoutes'
 
 function ProtectedRoute({ children, admin = false }) {
   const { user, loading } = useAuth()
+  const { pathname, search } = useLocation()
   if (loading) return <div className="screen-loader">DCBA를 불러오는 중...</div>
-  if (!user) return <Navigate to="/login" replace />
+  if (!user) return <Navigate to="/login" replace state={pathname === '/dashboard' ? { poolSearch: search } : undefined} />
   if (admin && user.admin !== true) return <Navigate to="/dashboard" replace />
   return children
 }
 
 function GuestRoute({ children }) {
   const { user, loading } = useAuth()
+  const { state } = useLocation()
   if (loading) return <div className="screen-loader">DCBA를 불러오는 중...</div>
-  return user ? <Navigate to="/dashboard" replace /> : children
+  return user ? <Navigate to={problemPoolAfterAuth(state)} replace /> : children
 }
 
 function AccountRoutes() {
@@ -40,8 +43,14 @@ function AccountRoutes() {
 export default function App() {
   return (
     <Routes>
-      <Route path="/practice/order-api-latency" element={<PracticePage />} />
+      <Route path="/" element={<HomeRedirect />} />
+      <Route path={practicePath} element={<PracticePage />} />
       <Route path="*" element={<AuthProvider><AccountRoutes /></AuthProvider>} />
     </Routes>
   )
+}
+
+function HomeRedirect() {
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: practicePath, search }} replace />
 }

@@ -58,9 +58,17 @@ def run():
         assert guest.send("landing", {"campaign": campaign}) == landing
         assert events(campaign) == {"landing_view": 1}
 
+        guest.send("start", {"campaign": campaign, "initialHypothesis": "invalid"}, status=400)
         with ThreadPoolExecutor(3) as pool:
-            starts = list(pool.map(lambda _: guest.send("start", {"campaign": campaign}), range(3)))
+            starts = list(pool.map(
+                lambda initial: guest.send("start", {"campaign": campaign, "initialHypothesis": initial}),
+                ("locks", "payment", "unsure"),
+            ))
         assert all(result["started"] and result["debrief"] is None for result in starts)
+        initial = starts[0]["initialHypothesis"]
+        assert initial in ("locks", "payment", "unsure")
+        assert all(result["initialHypothesis"] == initial for result in starts)
+        assert guest.send("landing", {"campaign": campaign})["initialHypothesis"] == initial
         guest.send("debrief", status=409)
         guest.send("interest", status=409)
         guest.send("opinion", {"opinion": "합성 의견"}, status=409)

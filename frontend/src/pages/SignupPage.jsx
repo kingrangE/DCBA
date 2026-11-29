@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import AuthShell from '../components/AuthShell'
 import { useAuth } from '../context/AuthContext'
 
 export default function SignupPage() {
   const { signup } = useAuth()
   const navigate = useNavigate()
+  const { state } = useLocation()
   const [form, setForm] = useState({ name: '', password: '', confirm: '' })
   const [error, setError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
@@ -34,7 +35,7 @@ export default function SignupPage() {
     setError(null)
     try {
       await signup({ name: form.name, password: form.password })
-      navigate('/login', { replace: true, state: { registeredName: form.name } })
+      navigate('/login', { replace: true, state: { ...state, registeredName: form.name } })
     } catch (requestError) {
       setError({ text: requestError.status ? requestError.message : '가입이 완료됐는지 확인할 수 없어요. 먼저 로그인해 보세요.' })
     } finally {
@@ -46,7 +47,7 @@ export default function SignupPage() {
     <AuthShell
       title="회원가입"
       description="계정을 만들면 문제를 저장하고 다시 풀 수 있어요."
-      footer={<>이미 계정이 있나요? <Link to="/login">로그인</Link></>}
+      footer={<>이미 계정이 있나요? <Link to="/login" state={state}>로그인</Link></>}
     >
       <form className="stack-form" onSubmit={submit}>
         <div className="form-field">

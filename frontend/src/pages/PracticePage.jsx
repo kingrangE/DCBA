@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
+import ProductNav from '../components/ProductNav'
 
 const answerFields = [
   ['hypothesis', '원인 가설과 근거'],
@@ -20,6 +21,7 @@ function OrderLatencyPractice({ campaign }) {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState(null)
   const [debriefError, setDebriefError] = useState('')
+  const [initialHypothesis, setInitialHypothesis] = useState('')
   const [answer, setAnswer] = useState({ hypothesis: '', nextAction: '', recovery: '' })
   const [opinion, setOpinion] = useState('')
   const [loadAttempt, setLoadAttempt] = useState(0)
@@ -106,25 +108,48 @@ function OrderLatencyPractice({ campaign }) {
       )}
     </div>
   )
+  const hypotheses = progress?.scenario.hypotheses ?? []
+  const recordedHypothesis = hypotheses.find(({ id }) => id === progress.initialHypothesis)?.label
 
   return (
-    <>
+    <div className="app-shell">
+      <a className="skip-link" href="#main-content">본문 바로가기</a>
       <header className="topbar">
-        <div className="topbar-inner"><span className="wordmark">DCBA</span></div>
+        <div className="topbar-inner"><ProductNav /></div>
       </header>
-      <main className="practice-page">
-        <section className="practice-intro" aria-labelledby="practice-title">
-          {progress && <p className="practice-meta">실무 CS 체험 <span>약 {progress.scenario.minutes}분 · 가입 없이</span></p>}
-          <h1 id="practice-title">{progress?.scenario.title ?? '실무 CS 체험'}</h1>
+      <main className="practice-page" id="main-content" tabIndex={-1}>
+        <section className={`practice-intro ${progress && !progress.started ? 'practice-intro--briefing' : ''}`} aria-labelledby="practice-title">
+          {progress && <p className="practice-meta">대표 사건 <span>약 {progress.scenario.minutes}분 · 가입 없이</span></p>}
+          <h1 id="practice-title">{progress?.scenario.title ?? '오늘의 추리'}</h1>
           {progress && !progress.started && <p>{progress.scenario.introduction}</p>}
           {!progress && !error && <p role="status" className="muted">체험을 불러오는 중이에요.</p>}
           {!progress && failureNotice}
           {progress && !progress.started && (
             <>
+              <dl className="incident-metrics">
+                <div><dt>평소 p95</dt><dd>180<small> ms</small></dd></div>
+                <div><dt>현재 p95</dt><dd>1.8<small> 초</small></dd></div>
+              </dl>
+              <p className="field-help">p95는 요청의 95%가 완료된 시간이에요. 현재 요청률은 평소와 비슷합니다.</p>
               {failureNotice}
-              <button type="button" className="button button--primary" disabled={Boolean(busy)} onClick={() => run('start', { campaign })}>
-                {busy === 'start' ? '시작하는 중…' : '체험 시작'}
-              </button>
+              <form className="stack-form" onSubmit={(event) => {
+                event.preventDefault()
+                void run('start', { campaign, initialHypothesis })
+              }}>
+                <fieldset className="hypothesis-picker">
+                  <legend>어떤 원인이 먼저 떠오르나요?</legend>
+                  {hypotheses.map(({ id, label }) => (
+                    <label key={id}>
+                      <input type="radio" name="initialHypothesis" value={id} required checked={initialHypothesis === id}
+                        disabled={Boolean(busy)} onChange={() => setInitialHypothesis(id)} />
+                      {label}
+                    </label>
+                  ))}
+                </fieldset>
+                <button type="submit" className="button button--primary" disabled={Boolean(busy)}>
+                  {busy === 'start' ? '시작하는 중…' : '조사 시작'}
+                </button>
+              </form>
             </>
           )}
         </section>
@@ -132,8 +157,9 @@ function OrderLatencyPractice({ campaign }) {
         {progress?.started && (
           <>
             <section className="practice-panel" aria-labelledby="investigation-title">
-              <h2 id="investigation-title" ref={investigation} tabIndex={-1}>상황과 단서</h2>
+              <h2 id="investigation-title" ref={investigation} tabIndex={-1}>증거 조사</h2>
               <p>{progress.scenario.situation}</p>
+              {recordedHypothesis && !progress.answer && <p className="field-help">초기 가설 · <strong>{recordedHypothesis}</strong></p>}
               {!progress.answer && (
                 <p className="practice-remaining" role="status">남은 조사 횟수 <strong>{progress.remainingClues}회</strong> / {progress.scenario.clueLimit}회</p>
               )}
@@ -162,39 +188,43 @@ function OrderLatencyPractice({ campaign }) {
               </ul>
             </section>
 
-            <section className="practice-panel" aria-labelledby="answer-title">
-              <h2 id="answer-title">{progress.answer ? '제출한 답안' : '내 판단 정리하기'}</h2>
-              {progress.answer ? (
-                <dl className="practice-answer">
-                  {answerFields.map(([field, label]) => <div key={field}><dt>{label}</dt><dd>{progress.answer[field]}</dd></div>)}
-                </dl>
-              ) : (
-                <>
-                  <p className="muted">세 항목을 짧게 적어 주세요. 근거가 부족하다고 판단했다면 더 필요한 자료와 그 이유를 설명해도 좋아요.</p>
-                  <form className="stack-form" onSubmit={(event) => { event.preventDefault(); void run('submit', answer) }}>
-                    {answerFields.map(([field, label]) => (
-                      <label key={field}>{label}
-                        <textarea value={answer[field]} maxLength={800} rows={3} required
-                          onChange={(event) => setAnswer({ ...answer, [field]: event.target.value })} />
-                      </label>
-                    ))}
-                    {error?.action === 'submit' && failureNotice}
-                    <button className="button button--primary" disabled={Boolean(busy)}>
-                      {busy === 'submit' ? '제출하는 중…' : '답안 제출하고 해설 보기'}
-                    </button>
-                  </form>
-                </>
-              )}
-            </section>
+            {!progress.answer && (
+              <section className="practice-panel" aria-labelledby="answer-title">
+                <h2 id="answer-title">추리 제출</h2>
+                <p className="muted">어떤 단서가 가설을 뒷받침하거나 바꾸었나요? 근거가 부족하다면 다음에 보고 싶은 자료를 적어도 좋아요.</p>
+                <form className="stack-form" onSubmit={(event) => { event.preventDefault(); void run('submit', answer) }}>
+                  {answerFields.map(([field, label]) => (
+                    <label key={field}>{label}
+                      <textarea value={answer[field]} maxLength={800} rows={3} required
+                        onChange={(event) => setAnswer({ ...answer, [field]: event.target.value })} />
+                    </label>
+                  ))}
+                  {error?.action === 'submit' && failureNotice}
+                  <button className="button button--primary" disabled={Boolean(busy)}>
+                    {busy === 'submit' ? '제출하는 중…' : '답안 제출하고 해설 보기'}
+                  </button>
+                </form>
+              </section>
+            )}
           </>
         )}
 
         {progress?.debrief && (
           <section className="practice-panel practice-debrief" aria-labelledby="debrief-title">
-            <h2 id="debrief-title" ref={debrief} tabIndex={-1}>기본 해설</h2>
+            <h2 id="debrief-title" ref={debrief} tabIndex={-1}>사건 해설</h2>
+            <dl className="practice-answer deduction-summary">
+              {recordedHypothesis && <div><dt>처음 세운 가설</dt><dd>{recordedHypothesis}</dd></div>}
+              <div><dt>확인한 단서</dt><dd>{progress.clues.filter((clue) => clue.detail).map((clue) => clue.title).join(' · ') || '열어본 단서 없음'}</dd></div>
+              {answerFields.map(([field, label]) => <div key={field}><dt>{label}</dt><dd>{progress.answer[field]}</dd></div>)}
+            </dl>
+            <h3>증거로 좁혀 본 원인과 대응</h3>
             {progress.debrief.map((part) => (
-              <div className="practice-explanation" key={part.title}><h3>{part.title}</h3><p>{part.detail}</p></div>
+              <div className="practice-explanation" key={part.title}><h4>{part.title}</h4><p>{part.detail}</p></div>
             ))}
+            <div className="card-actions">
+              <Link className="button button--secondary" to={{ pathname: '/dashboard', search: '?' + new URLSearchParams({ q: '잠금' }) }}>잠금 관련 문제 풀기</Link>
+              <Link className="button button--secondary" to={{ pathname: '/dashboard', search: '?' + new URLSearchParams({ q: '트랜잭션' }) }}>트랜잭션 문제 풀기</Link>
+            </div>
             {debriefError && (
               <div className="notice notice--error">
                 <p role="alert">해설 도달을 기록하지 못했어요. {debriefError}</p>
@@ -215,7 +245,7 @@ function OrderLatencyPractice({ campaign }) {
               ) : (
                 <>
                   {error?.action === 'interest' && failureNotice}
-                  {!progress.debriefViewed && <p className="field-help">기본 해설을 본 뒤 관심을 남길 수 있어요.</p>}
+                  {!progress.debriefViewed && <p className="field-help">사건 해설을 본 뒤 관심을 남길 수 있어요.</p>}
                   <button type="button" className="button button--primary" disabled={Boolean(busy) || !progress.debriefViewed}
                     onClick={() => run('interest')}>
                     {busy === 'interest' ? '기록하는 중…' : '다음 사례도 풀고 싶어요'}
@@ -235,7 +265,7 @@ function OrderLatencyPractice({ campaign }) {
                       value={opinion} onChange={(event) => setOpinion(event.target.value)} />
                   </label>
                   {error?.action === 'opinion' && failureNotice}
-                  {!progress.debriefViewed && <p className="field-help">기본 해설을 본 뒤 의견을 보낼 수 있어요.</p>}
+                  {!progress.debriefViewed && <p className="field-help">사건 해설을 본 뒤 의견을 보낼 수 있어요.</p>}
                   <button className="button button--primary" disabled={Boolean(busy) || !progress.debriefViewed}>
                     {busy === 'opinion' ? '보내는 중…' : '의견 보내기'}
                   </button>
@@ -245,7 +275,7 @@ function OrderLatencyPractice({ campaign }) {
           </>
         )}
       </main>
-    </>
+    </div>
   )
 }
 

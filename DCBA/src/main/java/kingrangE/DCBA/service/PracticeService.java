@@ -2,6 +2,7 @@ package kingrangE.DCBA.service;
 
 import static kingrangE.DCBA.service.OrderLatencyCase.*;
 
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -35,13 +36,17 @@ public class PracticeService {
     }
 
     @Transactional
-    public Progress start(UUID owner, String campaign) {
+    public Progress start(UUID owner, String campaign, String initialHypothesis) {
+        if (initialHypothesis != null && DESCRIPTION.hypotheses().stream().noneMatch(option -> option.id().equals(initialHypothesis))) {
+            throw new IllegalArgumentException("목록에 있는 초기 가설을 골라 주세요.");
+        }
         owned("""
-                INSERT INTO practice_attempt (id, session_key, case_version, campaign)
-                SELECT :id, session_key, case_version, campaign FROM practice_landing
+                INSERT INTO practice_attempt (id, session_key, case_version, campaign, initial_hypothesis)
+                SELECT :id, session_key, case_version, campaign, :initial FROM practice_landing
                 WHERE session_key = :owner AND case_version = :version AND campaign = :campaign
                 ON CONFLICT (session_key, case_version) DO NOTHING
-                """, owner).param("id", UUID.randomUUID()).param("campaign", campaign(campaign)).update();
+                """, owner).param("id", UUID.randomUUID()).param("campaign", campaign(campaign))
+                .param("initial", initialHypothesis, Types.VARCHAR).update();
         return progress(requireAttempt(owner));
     }
 
@@ -122,7 +127,7 @@ public class PracticeService {
 
     private Optional<Attempt> find(UUID owner, boolean lock) {
         return owned("""
-                SELECT id, clues, hypothesis, next_action, recovery, debrief_at, interested_at,
+                SELECT id, clues, initial_hypothesis, hypothesis, next_action, recovery, debrief_at, interested_at,
                     EXISTS (SELECT 1 FROM practice_opinion WHERE attempt_id = a.id) AS opinion_submitted
                 FROM practice_attempt a
                 """ + OWNED_ATTEMPT + (lock ? " FOR UPDATE" : ""), owner)
@@ -130,7 +135,7 @@ public class PracticeService {
                     String hypothesis = row.getString("hypothesis");
                     Answer answer = hypothesis == null ? null
                             : new Answer(hypothesis, row.getString("next_action"), row.getString("recovery"));
-                    return new Attempt(row.getObject("id", UUID.class), row.getInt("clues"), answer,
+                    return new Attempt(row.getObject("id", UUID.class), row.getInt("clues"), row.getString("initial_hypothesis"), answer,
                             row.getObject("debrief_at") != null, row.getObject("interested_at") != null,
                             row.getBoolean("opinion_submitted"));
                 }).optional();
@@ -148,7 +153,8 @@ public class PracticeService {
             clues.add(new Clue(item.id(), item.title(), (mask & (1 << i)) != 0 ? item.detail() : null));
         }
         Answer answer = attempt == null ? null : attempt.answer();
-        return new Progress(DESCRIPTION, attempt != null, CLUE_LIMIT - Integer.bitCount(mask), clues, answer,
+        return new Progress(DESCRIPTION, attempt != null, CLUE_LIMIT - Integer.bitCount(mask), clues,
+                attempt == null ? null : attempt.initialHypothesis(), answer,
                 answer == null ? null : DEBRIEF, attempt != null && attempt.debriefViewed(),
                 attempt != null && attempt.interested(), attempt != null && attempt.opinionSubmitted());
     }
@@ -175,13 +181,15 @@ public class PracticeService {
         return new ResponseStatusException(HttpStatus.CONFLICT, message);
     }
 
-    private record Attempt(UUID id, int clues, Answer answer, boolean debriefViewed,
+    private record Attempt(UUID id, int clues, String initialHypothesis, Answer answer, boolean debriefViewed,
                            boolean interested, boolean opinionSubmitted) {}
     public record Answer(String hypothesis, String nextAction, String recovery) {}
     public record Clue(String id, String title, String detail) {}
+    public record Hypothesis(String id, String label) {}
     public record CaseDescription(String version, String title, int minutes, int clueLimit,
-                                  String introduction, String situation) {}
+                                  String introduction, String situation, List<Hypothesis> hypotheses) {}
     public record Explanation(String title, String detail) {}
-    public record Progress(CaseDescription scenario, boolean started, int remainingClues, List<Clue> clues, Answer answer,
+    public record Progress(CaseDescription scenario, boolean started, int remainingClues, List<Clue> clues,
+                           String initialHypothesis, Answer answer,
                            List<Explanation> debrief, boolean debriefViewed, boolean interested, boolean opinionSubmitted) {}
 }

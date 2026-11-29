@@ -45,7 +45,7 @@ public class PracticeController {
         UUID owner = owner(session, action.equals("landing"));
         Progress progress = switch (action) {
             case "landing" -> practice.visit(owner, text(body, "campaign"));
-            case "start" -> practice.start(owner, text(body, "campaign"));
+            case "start" -> practice.start(owner, text(body, "campaign"), text(body, "initialHypothesis"));
             case "clue" -> practice.open(owner, text(body, "clueId"));
             case "submit" -> practice.submit(owner,
                     new Answer(text(body, "hypothesis"), text(body, "nextAction"), text(body, "recovery")));

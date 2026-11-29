@@ -1,6 +1,8 @@
 import { useId, useState } from 'react'
 import Markdown from 'react-markdown'
 
+const learningLevels = { 1: '기초 · 개념 설명', 2: '기본 · 상황 적용', 3: '심화 · 근거로 판단' }
+
 export function ExerciseMarkdown({ children }) {
   return (
     <Markdown
@@ -40,7 +42,7 @@ export default function ExerciseCard({ exercise, pending, onChangePreference, on
     <article className={`exercise-card ${showAnswer ? 'exercise-card--answer' : ''}`}>
       <div className="card-meta">
         <span>{exercise.subjectName}</span>
-        <span>난이도 {exercise.levelNumber}</span>
+        <span>{learningLevels[exercise.levelNumber] ?? `난이도 ${exercise.levelNumber}`}</span>
         {onDelete && <span>#{exercise.id}</span>}
       </div>
       <ExerciseQuestion question={exercise.question} />

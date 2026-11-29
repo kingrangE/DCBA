@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import ExerciseCard from '../components/ExerciseCard'
 import GenerationPanel from '../components/GenerationPanel'
@@ -10,6 +10,8 @@ import { useAuth } from '../context/AuthContext'
 
 const emptyOptions = { subjects: [], levels: [] }
 const firstPage = { before: null, after: null }
+const subjects = new Set(['COMPUTER_ARCHITECTURE', 'OPERATING_SYSTEM', 'COMPUTER_NETWORK', 'DATA_STRUCTURE', 'ALGORITHM', 'DATABASE'])
+const levels = new Set(['EASY', 'MEDIUM', 'HARD'])
 const views = [
   { value: 'all', label: '전체 문제' },
   { value: 'selected', label: '저장한 문제' },
@@ -34,6 +36,7 @@ const preferences = {
 
 export default function DashboardPage() {
   const { hash } = useLocation()
+  const [params, setParams] = useSearchParams()
   const { expireSession } = useAuth()
   const listHeading = useRef(null)
   const composingSearch = useRef(false)
@@ -43,9 +46,24 @@ export default function DashboardPage() {
   const [optionsError, setOptionsError] = useState('')
   const [optionsLoading, setOptionsLoading] = useState(true)
   const [optionsAttempt, setOptionsAttempt] = useState(0)
-  const [filters, setFilters] = useState({ view: 'all', subject: '', level: '', q: '', ...firstPage })
+  const filters = useMemo(() => {
+    const view = params.get('view')
+    const subject = params.get('subject')
+    const level = params.get('level')
+    const q = (params.get('q') ?? '').trim()
+    const before = params.get('before')
+    const after = params.get('after')
+    return {
+      view: views.some((item) => item.value === view) ? view : 'all',
+      subject: subjects.has(subject) ? subject : '',
+      level: levels.has(level) ? level : '',
+      q: q.length <= 100 ? q : '',
+      before: /^\d{1,18}$/.test(before ?? '') && !after ? before : null,
+      after: /^\d{1,18}$/.test(after ?? '') && !before ? after : null,
+    }
+  }, [params])
   const [filtersExpanded, setFiltersExpanded] = useState(false)
-  const [searchInput, setSearchInput] = useState('')
+  const [searchInput, setSearchInput] = useState(filters.q)
   const [searchTooLong, setSearchTooLong] = useState(false)
   const [list, setList] = useState(null)
   const [listAttempt, setListAttempt] = useState(0)
@@ -67,6 +85,11 @@ export default function DashboardPage() {
   const canSearch = filters.view !== 'banned'
   const isFirstPage = !filters.before && !filters.after
   const showGenerationLink = !optionsLoading && !optionsError && options.generationEnabled !== false
+
+  useEffect(() => {
+    setSearchInput(filters.q)
+    setSearchTooLong(false)
+  }, [filters.q])
 
   useEffect(() => {
     if (hash === '#generate') {
@@ -128,7 +151,13 @@ export default function DashboardPage() {
     setEmptyReview(null)
     setReviewError('')
     setActionStatus('')
-    setFilters((previous) => ({ ...previous, ...firstPage, ...values }))
+    const next = { ...filters, ...firstPage, ...values }
+    const updated = new URLSearchParams()
+    for (const [key, value] of Object.entries(next)) {
+      if (value && (key !== 'view' || value !== 'all')) updated.set(key, value)
+    }
+    if (updated.toString() === params.toString()) refreshList()
+    else setParams(updated, { replace: true })
   }
 
   const submitSearch = (event) => {
@@ -220,8 +249,8 @@ export default function DashboardPage() {
       <main className="dashboard-page" id="main-content" tabIndex={-1}>
         <header className="hero">
           <div>
-            <h1>CS 문제 풀기</h1>
-            <p className="hero-copy">분야와 난이도를 골라 학습하고, 다시 볼 문제를 저장하세요.</p>
+            <h1>문제 풀</h1>
+            <p className="hero-copy">관심 있는 개념을 찾아 설명하고, 적용하고, 근거로 판단해 보세요.</p>
           </div>
           {showGenerationLink && <a className="button button--secondary" href="#generate">문제 생성 요청</a>}
         </header>
@@ -305,7 +334,9 @@ export default function DashboardPage() {
               난이도
               <select value={filters.level} disabled={optionsLoading || Boolean(optionsError)} onChange={(event) => changeFilters({ level: event.target.value })}>
                 <option value="">모든 난이도</option>
-                {options.levels.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                {options.levels.map((option) => <option key={option.value} value={option.value}>{{
+                  EASY: '기초 · 개념 설명', MEDIUM: '기본 · 상황 적용', HARD: '심화 · 근거로 판단',
+                }[option.value] ?? option.label}</option>)}
               </select>
             </label>
             {isFiltered && <button className="button button--secondary" type="button" onClick={() => {

@@ -6,9 +6,11 @@ final class OrderLatencyCase {
     static final String VERSION = "order-api-latency-v1";
     static final int CLUE_LIMIT = 2;
     static final PracticeService.CaseDescription DESCRIPTION = new PracticeService.CaseDescription(
-            VERSION, "주문 API가 갑자기 느려졌어요", 5, CLUE_LIMIT,
-            "주문 생성이 느려진 상황에서 어떤 단서를 확인할지 고르고, 원인 가설과 다음 조치를 정해 보세요.",
-            "주문 생성 API의 p95 응답 시간이 180ms에서 1.8초로 늘었습니다. 요청률은 평소와 비슷합니다. 서비스를 재시작하면 처리 중인 주문에 영향을 줄 수 있습니다.");
+            VERSION, "주문 API가 10배 느려졌습니다", 5, CLUE_LIMIT,
+            "주문 생성이 지연되고 있습니다. 단서 두 개로 원인을 좁히고, 다음 행동을 결정해 보세요.",
+            "주문 생성 API의 p95 응답 시간이 180ms에서 1.8초로 늘었습니다. 요청률은 평소와 비슷합니다. 서비스를 재시작하면 처리 중인 주문에 영향을 줄 수 있습니다.",
+            List.of(new PracticeService.Hypothesis("locks", "DB 잠금"), new PracticeService.Hypothesis("payment", "외부 결제 지연"),
+                    new PracticeService.Hypothesis("pool", "연결 풀 부족"), new PracticeService.Hypothesis("unsure", "아직 모르겠어요")));
     static final List<Evidence> EVIDENCE = List.of(
             new Evidence("pool", "연결 풀", "활성 연결이 상한에 가까워졌고 연결을 빌리기까지 걸리는 시간이 늘었습니다. 이 수치만으로는 연결 수가 부족한지, 기존 요청이 연결을 오래 붙잡고 있는지 알 수 없습니다."),
             new Evidence("locks", "DB 잠금과 트랜잭션", "DB의 잠금 대기 목록에서 4분 전 열린 트랜잭션 하나가 아직 커밋되지 않았습니다. 이 트랜잭션이 잠근 행을 갱신하려는 주문 요청이 뒤에 줄지어 기다리고 있습니다."),
