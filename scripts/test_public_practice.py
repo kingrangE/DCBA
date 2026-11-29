@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.cookiejar import CookieJar
 import json
 import os
+import os
 from urllib.error import HTTPError
 from urllib.request import HTTPCookieProcessor, Request, build_opener
 from uuid import uuid4
@@ -11,12 +12,12 @@ from uuid import uuid4
 from app.postgres import connect
 
 
-ORIGIN = "http://127.0.0.1:8080"
-PRACTICE = "/api/practice/order-api-latency/"
+ORIGIN = os.environ.get("DCBA_PRACTICE_TEST_ORIGIN", "http://127.0.0.1:8080")
 
 
 class Browser:
-    def __init__(self):
+    def __init__(self, scenario="order-api-latency"):
+        self.practice = f"/api/practice/{scenario}/"
         self.http = build_opener(HTTPCookieProcessor(CookieJar()))
         with self.http.open(ORIGIN + "/api/auth/csrf", timeout=10) as response:
             csrf = json.load(response)
@@ -26,7 +27,7 @@ class Browser:
         expected = status if isinstance(status, tuple) else (status,)
         body = raw if raw is not None else json.dumps(data or {}).encode()
         headers = {"Content-Type": "application/json", **(self.csrf if csrf else {})}
-        request = Request(ORIGIN + PRACTICE + action, body, headers)
+        request = Request(ORIGIN + self.practice + action, body, headers)
         try:
             with self.http.open(request, timeout=10) as response:
                 assert response.status in expected, (action, response.status, status)
@@ -179,5 +180,54 @@ def run():
     print("PostgreSQL practice acceptance passed: session isolation, retries, concurrent limits, funnel separation, and independent interest/opinion")
 
 
+def check_operations_room():
+    campaign = "room-" + uuid4().hex[:12]
+    guest = Browser("operations-room")
+    report = {"hypothesis": "합성 기록에서 DB 잠금 대기를 확인했다.",
+              "nextAction": "오래 열린 트랜잭션의 작업 상태를 확인한다.",
+              "recovery": "p95, 잠금 대기, 오류율을 확인한다."}
+
+    def objects(response):
+        return {item["id"]: item for item in response["roomObjects"]}
+
+    landing = guest.send("landing", {"campaign": campaign})
+    assert not landing["started"] and landing["debrief"] is None
+    assert all(item["detail"] is None for item in objects(landing).values())
+    guest.send("start", {"campaign": campaign})
+    guest.send("submit", report, status=409)
+    guest.send("unlock", {"objectId": "drawer", "code": "4726"}, status=409)
+    guest.send("unlock", {"objectId": "cabinet", "code": "6804"}, status=409)
+    guest.send("clue", {"clueId": "locks"}, status=409)
+
+    with ThreadPoolExecutor(2) as pool:
+        list(pool.map(lambda key: guest.send("inspect", {"objectId": key}), ("briefing", "monitor")))
+    examined = objects(guest.send("landing", {"campaign": campaign}))
+    assert "ORD-17" in examined["briefing"]["detail"]
+    assert "4726" in examined["monitor"]["detail"]
+    assert examined["drawer"]["detail"] is None and examined["cabinet"]["detail"] is None
+    guest.send("unlock", {"objectId": "drawer", "code": "3160"}, status=422)
+    drawer = objects(guest.send("unlock", {"objectId": "drawer", "code": "4726"}))
+    assert "세션 6027 → 세션 6804" in drawer["drawer"]["detail"] and drawer["cabinet"]["detail"] is None
+    assert drawer["terminal"]["status"] == "locked"
+    outsider = Browser("operations-room")
+    assert objects(outsider.send("landing", {"campaign": campaign}))["drawer"]["detail"] is None
+    outsider.send("unlock", {"objectId": "cabinet", "code": "6804"}, status=409)
+    guest.send("unlock", {"objectId": "cabinet", "code": "6027"}, status=422)
+    opened = guest.send("unlock", {"objectId": "cabinet", "code": "6804"})
+    assert objects(opened)["terminal"]["status"] == "available"
+    assert guest.send("unlock", {"objectId": "cabinet", "code": "6804"}) == opened
+    assert guest.send("landing", {"campaign": campaign}) == opened
+    final = guest.send("submit", report)
+    assert final["debrief"] and not final["debriefViewed"] and final["answer"] == report
+    guest.send("debrief")
+    with connect(autocommit=True) as database:
+        events = dict(database.execute(
+            "SELECT event, count(*) FROM practice_events WHERE campaign = %s GROUP BY event", (campaign,)
+        ).fetchall())
+    assert events == {"landing_view": 2, "practice_start": 1, "answer_submitted": 1, "debrief_viewed": 1}
+    print("Operations room passed: prerequisites, wrong codes, hidden records, restoration, and guest isolation")
+
+
 if __name__ == "__main__":
     run()
+    check_operations_room()

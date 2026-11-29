@@ -3,274 +3,246 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import ProductNav from '../components/ProductNav'
 
-const answerFields = [
-  ['hypothesis', '원인 가설과 근거'],
-  ['nextAction', '다음에 확인할 것 또는 대응'],
-  ['recovery', '정상화 판단 기준'],
+const reportFields = [
+  ['hypothesis', '어떤 트랜잭션이 주문을 막았고, 어떤 기록이 이를 뒷받침하나요?'],
+  ['nextAction', '가장 먼저 확인하거나 조치할 일은 무엇인가요?'],
+  ['recovery', '어떤 지표로 복구를 확인할 건가요?'],
 ]
+
+const shortLabels = { briefing: '경보판', monitor: '모니터', drawer: '기록함', cabinet: '케이스', terminal: '복구 단말' }
 
 export default function PracticePage() {
   const [params] = useSearchParams()
   const value = params.get('campaign') ?? ''
   const campaign = /^[a-z0-9][a-z0-9_-]{0,31}$/.test(value) ? value : ''
-  return <OrderLatencyPractice key={campaign} campaign={campaign} />
+  return <OperationsRoom key={campaign} campaign={campaign} />
 }
 
-function OrderLatencyPractice({ campaign }) {
+function OperationsRoom({ campaign }) {
   const [progress, setProgress] = useState(null)
-  const [busy, setBusy] = useState('')
-  const [error, setError] = useState(null)
-  const [debriefError, setDebriefError] = useState('')
-  const [initialHypothesis, setInitialHypothesis] = useState('')
+  const [panel, setPanel] = useState('')
+  const [pin, setPin] = useState('')
   const [answer, setAnswer] = useState({ hypothesis: '', nextAction: '', recovery: '' })
   const [opinion, setOpinion] = useState('')
-  const [loadAttempt, setLoadAttempt] = useState(0)
-  const loading = useRef(null)
-  const activeAction = useRef('')
-  const focusStage = useRef(null)
-  const investigation = useRef(null)
-  const debrief = useRef(null)
-  const interestConfirmation = useRef(null)
-  const opinionConfirmation = useRef(null)
-  const openedClues = useRef(new Map())
+  const [busy, setBusy] = useState('')
+  const [problem, setProblem] = useState(null)
+  const [debriefError, setDebriefError] = useState('')
+  const [retry, setRetry] = useState(0)
+  const landing = useRef(null)
+  const actionPending = useRef(false)
+  const dialog = useRef(null)
+  const report = useRef(null)
+  const submittedHere = useRef(false)
 
   useEffect(() => {
-    if (loading.current?.attempt !== loadAttempt) {
-      loading.current = { attempt: loadAttempt, result: api.practice('landing', { campaign }) }
+    if (landing.current?.retry !== retry) {
+      landing.current = { retry, response: api.practice('landing', { campaign }) }
     }
-    let current = true
-    loading.current.result
-      .then((result) => { if (current) setProgress(result) })
-      .catch((failure) => { if (current) setError({ action: 'landing', text: message(failure) }) })
-    return () => { current = false }
-  }, [campaign, loadAttempt])
+    let active = true
+    landing.current.response.then(
+      (value) => { if (active) setProgress(value) },
+      (error) => { if (active) setProblem({ action: 'landing', text: readableError(error) }) },
+    )
+    return () => { active = false }
+  }, [campaign, retry])
 
-  const run = useCallback(async (action, payload) => {
-    if (activeAction.current) return
-    activeAction.current = action
+  const run = useCallback(async (action, payload, needsStart = false) => {
+    if (actionPending.current) return null
+    actionPending.current = true
     setBusy(action)
     if (action === 'debrief') setDebriefError('')
-    else setError(null)
+    else setProblem(null)
     try {
+      if (needsStart) setProgress(await api.practice('start', { campaign }))
       const result = await api.practice(action, payload)
-      focusStage.current = { action, clueId: payload?.clueId }
       setProgress(result)
-    } catch (failure) {
-      if (action === 'debrief') setDebriefError(message(failure))
-      else setError({ action, text: message(failure), refresh: failure.status === 409 })
+      return result
+    } catch (error) {
+      if (action === 'debrief') setDebriefError(readableError(error))
+      else setProblem({ action, text: readableError(error) })
+      return null
     } finally {
-      activeAction.current = ''
+      actionPending.current = false
       setBusy('')
     }
-  }, [])
+  }, [campaign])
 
   useEffect(() => {
-    const { action, clueId } = focusStage.current ?? {}
-    if (action === 'start') investigation.current?.focus()
-    if (action === 'clue') openedClues.current.get(clueId)?.focus()
-    if (action === 'submit') debrief.current?.focus()
-    if (action === 'interest') interestConfirmation.current?.focus()
-    if (action === 'opinion') opinionConfirmation.current?.focus()
-    focusStage.current = null
-  }, [progress])
+    const element = dialog.current
+    if (panel && !element.open) element.showModal()
+    if (!panel && element.open) element.close()
+  }, [panel])
 
   const awaitingDebrief = Boolean(progress?.debrief && !progress.debriefViewed && !debriefError)
   useEffect(() => {
     if (!awaitingDebrief) return
     let visible = false
-    const recordIfVisible = () => {
+    const check = () => {
       if (visible && document.visibilityState === 'visible') void run('debrief')
     }
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting && entry.intersectionRatio >= 0.5
-      recordIfVisible()
+      check()
     }, { threshold: 0.5 })
-    observer.observe(debrief.current)
-    document.addEventListener('visibilitychange', recordIfVisible)
+    observer.observe(report.current)
+    document.addEventListener('visibilitychange', check)
     return () => {
       observer.disconnect()
-      document.removeEventListener('visibilitychange', recordIfVisible)
+      document.removeEventListener('visibilitychange', check)
     }
   }, [awaitingDebrief, run])
 
-  const reload = () => {
-    setError(null)
-    setDebriefError('')
-    setProgress(null)
-    setLoadAttempt((previous) => previous + 1)
+  useEffect(() => {
+    if (progress?.debrief && !panel && submittedHere.current) {
+      submittedHere.current = false
+      report.current?.focus()
+    }
+  }, [progress?.debrief, panel])
+
+  const objects = progress?.roomObjects ?? []
+  const found = objects.filter((item) => item.detail)
+  const inspected = (id) => found.some((item) => item.id === id)
+  const active = objects.find((item) => item.id === panel)
+  const isDocument = active?.id === 'briefing' || active?.id === 'monitor'
+  const canUnlock = active?.id === 'drawer' ? inspected('briefing') && inspected('monitor') : inspected('drawer')
+  const unlockCount = Number(inspected('drawer')) + Number(inspected('cabinet'))
+  const roomError = problem && ['inspect', 'unlock', 'submit'].includes(problem.action)
+
+  function examine(item) {
+    if (actionPending.current) return
+    setPin('')
+    setProblem(null)
+    setPanel(item.id)
+    if (item.status === 'available' && (item.id === 'briefing' || item.id === 'monitor')) {
+      void run('inspect', { objectId: item.id }, !progress.started)
+    }
   }
 
-  const failureNotice = error && (
-    <div className="notice notice--error">
-      <p role="alert">{error.text}</p>
-      {(error.action === 'landing' || error.refresh) && (
-        <button type="button" className="button button--secondary" onClick={reload}>다시 불러오기</button>
-      )}
-    </div>
-  )
-  const hypotheses = progress?.scenario.hypotheses ?? []
-  const recordedHypothesis = hypotheses.find(({ id }) => id === progress.initialHypothesis)?.label
+  async function submitReport(event) {
+    event.preventDefault()
+    const result = await run('submit', answer)
+    if (result) {
+      submittedHere.current = true
+      setPanel('')
+    }
+  }
 
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">본문 바로가기</a>
-      <header className="topbar">
-        <div className="topbar-inner"><ProductNav /></div>
-      </header>
-      <main className="practice-page" id="main-content" tabIndex={-1}>
-        <section className={`practice-intro ${progress && !progress.started ? 'practice-intro--briefing' : ''}`} aria-labelledby="practice-title">
-          {progress && <p className="practice-meta">대표 사건 <span>약 {progress.scenario.minutes}분 · 가입 없이</span></p>}
-          <h1 id="practice-title">{progress?.scenario.title ?? '오늘의 추리'}</h1>
-          {progress && !progress.started && <p>{progress.scenario.introduction}</p>}
-          {!progress && !error && <p role="status" className="muted">체험을 불러오는 중이에요.</p>}
-          {!progress && failureNotice}
-          {progress && !progress.started && (
+      <header className="topbar"><div className="topbar-inner"><ProductNav /></div></header>
+      <main className="operations-page" id="main-content" tabIndex={-1}>
+        <header className="operations-heading">
+          <div><h1>{progress?.scenario.title ?? '오늘의 추리'}</h1><p>{progress?.scenario.situation}</p></div>
+          {progress && <span className="operations-duration">약 {progress.scenario.minutes}분 · 가입 없이</span>}
+        </header>
+        {!progress && !problem && <p role="status">운영실을 불러오는 중이에요.</p>}
+        {!progress && problem && (
+          <div className="notice notice--error">
+            <p role="alert">{problem.text}</p>
+            <button className="button button--secondary" type="button" onClick={() => { setProblem(null); setRetry(retry + 1) }}>다시 불러오기</button>
+          </div>
+        )}
+        {progress && (
+          <div className="operations-workbench">
+            <section aria-label="조사할 운영실">
+              <div className="operations-scene">
+                <div className="operations-scene-image" aria-hidden="true" />
+                {objects.map((item) => (
+                  <button className={`operations-hotspot hotspot-${item.id}`} key={item.id} type="button"
+                    aria-label={item.label + (item.status === 'locked' ? ', 잠김' : item.status === 'inspected' ? ', 확인함' : '')}
+                    data-status={item.status} disabled={Boolean(busy)} onClick={() => examine(item)}>
+                    <span className="hotspot-mark" aria-hidden="true">{item.status === 'locked' ? '' : item.status === 'inspected' ? '✓' : '+'}</span>
+                    {shortLabels[item.id]}
+                  </button>
+                ))}
+              </div>
+              <p className="operations-instruction">{progress.scenario.introduction}</p>
+            </section>
+            <aside className="operations-journal" aria-labelledby="journal-title">
+              <h2 id="journal-title">조사 기록</h2>
+              <p role="status">{progress.answer ? '사건 보고 완료' : `잠금 ${unlockCount}/2 해제`}</p>
+              {found.length ? (
+                <ul>{found.map((item) => <li key={item.id}>
+                  <button className="text-button" type="button" disabled={Boolean(busy)} onClick={() => examine(item)}>{item.label} 다시 보기</button>
+                </li>)}</ul>
+              ) : <p className="muted">먼저 방 안의 경보판이나 모니터를 조사해 보세요.</p>}
+            </aside>
+          </div>
+        )}
+
+        <dialog ref={dialog} className="operations-dialog" aria-labelledby="object-title"
+          onCancel={(event) => { event.preventDefault(); setPanel('') }}>
+          {active && (
             <>
-              <dl className="incident-metrics">
-                <div><dt>평소 p95</dt><dd>180<small> ms</small></dd></div>
-                <div><dt>현재 p95</dt><dd>1.8<small> 초</small></dd></div>
-              </dl>
-              <p className="field-help">p95는 요청의 95%가 완료된 시간이에요. 현재 요청률은 평소와 비슷합니다.</p>
-              {failureNotice}
-              <form className="stack-form" onSubmit={(event) => {
-                event.preventDefault()
-                void run('start', { campaign, initialHypothesis })
-              }}>
-                <fieldset className="hypothesis-picker">
-                  <legend>어떤 원인이 먼저 떠오르나요?</legend>
-                  {hypotheses.map(({ id, label }) => (
-                    <label key={id}>
-                      <input type="radio" name="initialHypothesis" value={id} required checked={initialHypothesis === id}
-                        disabled={Boolean(busy)} onChange={() => setInitialHypothesis(id)} />
-                      {label}
-                    </label>
-                  ))}
-                </fieldset>
-                <button type="submit" className="button button--primary" disabled={Boolean(busy)}>
-                  {busy === 'start' ? '시작하는 중…' : '조사 시작'}
-                </button>
-              </form>
+              <header><h2 id="object-title">{active.label}</h2><button type="button" className="text-button" onClick={() => setPanel('')}>닫기</button></header>
+              {active.detail && <pre className="operations-record">{active.detail}</pre>}
+              {!active.detail && isDocument && (
+                busy === 'inspect' ? <p role="status">기록을 여는 중이에요.</p>
+                  : <button type="button" className="button button--secondary"
+                    onClick={() => run('inspect', { objectId: active.id }, !progress.started)}>기록 열기</button>
+              )}
+              {active.status === 'locked' && <p>{active.guidance}</p>}
+              {active.status === 'locked' && active.id !== 'terminal' && canUnlock && (
+                <form className="stack-form" onSubmit={(event) => {
+                  event.preventDefault()
+                  void run('unlock', { objectId: active.id, code: pin })
+                }}>
+                  <label>네 자리 코드
+                    <input className="operations-pin" inputMode="numeric" autoComplete="off" pattern="[0-9]{4}" maxLength={4}
+                      value={pin} onChange={(event) => setPin(event.target.value)} required />
+                  </label>
+                  <button className="button button--primary" type="submit" disabled={Boolean(busy)}>잠금 풀기</button>
+                </form>
+              )}
+              {active.id === 'terminal' && active.status === 'available' && (
+                progress.answer ? <p>복구 보고를 접수했어요. 닫으면 사건 해설을 볼 수 있습니다.</p> : (
+                  <form className="stack-form" onSubmit={submitReport}>
+                    {reportFields.map(([key, label]) => <label key={key}>{label}
+                      <textarea value={answer[key]} onChange={(event) => setAnswer({ ...answer, [key]: event.target.value })}
+                        rows={2} maxLength={800} required />
+                    </label>)}
+                    <button className="button button--primary" type="submit" disabled={Boolean(busy)}>복구 보고 제출</button>
+                  </form>
+                )
+              )}
+              {roomError && <p className="notice notice--error" role="alert">{problem.text}</p>}
             </>
           )}
-        </section>
-
-        {progress?.started && (
-          <>
-            <section className="practice-panel" aria-labelledby="investigation-title">
-              <h2 id="investigation-title" ref={investigation} tabIndex={-1}>증거 조사</h2>
-              <p>{progress.scenario.situation}</p>
-              {recordedHypothesis && !progress.answer && <p className="field-help">초기 가설 · <strong>{recordedHypothesis}</strong></p>}
-              {!progress.answer && (
-                <p className="practice-remaining" role="status">남은 조사 횟수 <strong>{progress.remainingClues}회</strong> / {progress.scenario.clueLimit}회</p>
-              )}
-              {error?.action === 'clue' && failureNotice}
-              <ul className="practice-clues">
-                {progress.clues.map((clue) => (
-                  <li key={clue.id}>
-                    {clue.detail ? (
-                      <details open>
-                        <summary ref={(node) => {
-                          if (node) openedClues.current.set(clue.id, node)
-                          else openedClues.current.delete(clue.id)
-                        }}>{clue.title}<span>확인한 단서</span></summary>
-                        <p>{clue.detail}</p>
-                      </details>
-                    ) : (
-                      <button type="button" className="practice-clue-button" aria-disabled={Boolean(busy) || Boolean(progress.answer) || progress.remainingClues === 0}
-                        onClick={() => {
-                          if (!busy && !progress.answer && progress.remainingClues > 0) run('clue', { clueId: clue.id })
-                        }}>
-                        {clue.title}<span>{progress.answer || progress.remainingClues === 0 ? '열지 않은 단서' : '열기'}</span>
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            {!progress.answer && (
-              <section className="practice-panel" aria-labelledby="answer-title">
-                <h2 id="answer-title">추리 제출</h2>
-                <p className="muted">어떤 단서가 가설을 뒷받침하거나 바꾸었나요? 근거가 부족하다면 다음에 보고 싶은 자료를 적어도 좋아요.</p>
-                <form className="stack-form" onSubmit={(event) => { event.preventDefault(); void run('submit', answer) }}>
-                  {answerFields.map(([field, label]) => (
-                    <label key={field}>{label}
-                      <textarea value={answer[field]} maxLength={800} rows={3} required
-                        onChange={(event) => setAnswer({ ...answer, [field]: event.target.value })} />
-                    </label>
-                  ))}
-                  {error?.action === 'submit' && failureNotice}
-                  <button className="button button--primary" disabled={Boolean(busy)}>
-                    {busy === 'submit' ? '제출하는 중…' : '답안 제출하고 해설 보기'}
-                  </button>
-                </form>
-              </section>
-            )}
-          </>
-        )}
+        </dialog>
 
         {progress?.debrief && (
-          <section className="practice-panel practice-debrief" aria-labelledby="debrief-title">
-            <h2 id="debrief-title" ref={debrief} tabIndex={-1}>사건 해설</h2>
-            <dl className="practice-answer deduction-summary">
-              {recordedHypothesis && <div><dt>처음 세운 가설</dt><dd>{recordedHypothesis}</dd></div>}
-              <div><dt>확인한 단서</dt><dd>{progress.clues.filter((clue) => clue.detail).map((clue) => clue.title).join(' · ') || '열어본 단서 없음'}</dd></div>
-              {answerFields.map(([field, label]) => <div key={field}><dt>{label}</dt><dd>{progress.answer[field]}</dd></div>)}
-            </dl>
-            <h3>증거로 좁혀 본 원인과 대응</h3>
-            {progress.debrief.map((part) => (
-              <div className="practice-explanation" key={part.title}><h4>{part.title}</h4><p>{part.detail}</p></div>
-            ))}
-            <div className="card-actions">
-              <Link className="button button--secondary" to={{ pathname: '/dashboard', search: '?' + new URLSearchParams({ q: '잠금' }) }}>잠금 관련 문제 풀기</Link>
-              <Link className="button button--secondary" to={{ pathname: '/dashboard', search: '?' + new URLSearchParams({ q: '트랜잭션' }) }}>트랜잭션 문제 풀기</Link>
-            </div>
-            {debriefError && (
-              <div className="notice notice--error">
-                <p role="alert">해설 도달을 기록하지 못했어요. {debriefError}</p>
-                <button type="button" className="button button--secondary" disabled={Boolean(busy)} onClick={() => run('debrief')}>
-                  다시 기록하기
-                </button>
+          <>
+            <section className="practice-panel operations-result" aria-labelledby="report-title">
+              <h2 id="report-title" ref={report} tabIndex={-1}>사건 해설</h2>
+              {progress.debrief.map((part) => <div className="practice-explanation" key={part.title}><h3>{part.title}</h3><p>{part.detail}</p></div>)}
+              <details><summary>내 복구 보고 보기</summary><dl className="practice-answer">
+                {reportFields.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{progress.answer[key]}</dd></div>)}
+              </dl></details>
+              <div className="card-actions">
+                <Link className="button button--secondary" to={`/dashboard?q=${encodeURIComponent('잠금')}`}>잠금 관련 문제 풀기</Link>
+                <Link className="button button--secondary" to={`/dashboard?q=${encodeURIComponent('트랜잭션')}`}>트랜잭션 문제 풀기</Link>
               </div>
-            )}
-          </section>
-        )}
-
-        {progress?.debrief && (
-          <>
-            <section className="practice-panel" aria-labelledby="interest-title">
-              <h2 id="interest-title">다음 사례에 관심 있나요?</h2>
-              {progress.interested ? (
-                <p ref={interestConfirmation} tabIndex={-1} role="status" className="notice notice--success">관심이 기록됐어요.</p>
-              ) : (
-                <>
-                  {error?.action === 'interest' && failureNotice}
-                  {!progress.debriefViewed && <p className="field-help">사건 해설을 본 뒤 관심을 남길 수 있어요.</p>}
-                  <button type="button" className="button button--primary" disabled={Boolean(busy) || !progress.debriefViewed}
-                    onClick={() => run('interest')}>
-                    {busy === 'interest' ? '기록하는 중…' : '다음 사례도 풀고 싶어요'}
-                  </button>
-                </>
-              )}
+              {debriefError && <div className="notice notice--error">
+                <p role="alert">해설 도달을 기록하지 못했어요. {debriefError}</p>
+                <button className="button button--secondary" type="button" onClick={() => run('debrief')}>다시 기록하기</button>
+              </div>}
             </section>
-
-            <section className="practice-panel" aria-labelledby="opinion-title">
-              <h2 id="opinion-title">체험 의견</h2>
-              {progress.opinionSubmitted ? (
-                <p ref={opinionConfirmation} tabIndex={-1} role="status" className="notice notice--success">의견을 보냈어요.</p>
-              ) : (
+            <section className="practice-panel operations-feedback" aria-labelledby="feedback-title">
+              <h2 id="feedback-title">사건 플레이 의견</h2>
+              {progress.interested ? <p role="status">다음 사건에 대한 관심이 기록됐어요.</p> : (
+                <button className="button button--secondary" type="button" onClick={() => run('interest')}
+                  disabled={Boolean(busy) || !progress.debriefViewed}>다음 사례도 풀고 싶어요</button>
+              )}
+              {progress.opinionSubmitted ? <p role="status">의견을 보냈어요.</p> : (
                 <form className="stack-form" onSubmit={(event) => { event.preventDefault(); void run('opinion', { opinion }) }}>
-                  <label>체험을 개선할 의견 (선택, 최대 280자)
-                    <textarea rows={3} maxLength={280} required readOnly={busy === 'opinion'}
-                      value={opinion} onChange={(event) => setOpinion(event.target.value)} />
+                  <label>어느 부분에서 막혔나요? (선택)
+                    <textarea value={opinion} onChange={(event) => setOpinion(event.target.value)} rows={2} maxLength={280} required />
                   </label>
-                  {error?.action === 'opinion' && failureNotice}
-                  {!progress.debriefViewed && <p className="field-help">사건 해설을 본 뒤 의견을 보낼 수 있어요.</p>}
-                  <button className="button button--primary" disabled={Boolean(busy) || !progress.debriefViewed}>
-                    {busy === 'opinion' ? '보내는 중…' : '의견 보내기'}
-                  </button>
+                  <button className="button button--primary" type="submit" disabled={Boolean(busy) || !progress.debriefViewed}>의견 보내기</button>
                 </form>
               )}
+              {problem && ['interest', 'opinion'].includes(problem.action) && <p className="notice notice--error" role="alert">{problem.text}</p>}
             </section>
           </>
         )}
@@ -279,8 +251,8 @@ function OrderLatencyPractice({ campaign }) {
   )
 }
 
-function message(failure) {
-  if (failure.status === 429) return '요청이 많아요. 잠시 기다린 뒤 다시 시도해 주세요.'
-  if (failure.status) return failure.message
+function readableError(error) {
+  if (error.status === 429) return '요청이 많아요. 잠시 기다린 뒤 다시 시도해 주세요.'
+  if (error.status) return error.message
   return '연결을 확인하고 다시 시도해 주세요.'
 }
