@@ -299,3 +299,36 @@ input[aria-invalid='true'] { border-color: var(--error); }
   .review-feedback-action .button { width: 100%; }
   .button--primary:active { background: var(--accent-hover); }
 }
+
+.practice-page {
+  display: grid;
+  gap: 1.25rem;
+  width: min(100%, 48rem);
+  margin: 0 auto;
+  padding: clamp(1.5rem, 5vw, 3rem) var(--gutter) 3rem;
+}
+.practice-page :is(.practice-intro, .practice-panel) { display: grid; min-width: 0; gap: 1rem; overflow-wrap: anywhere; }
+.practice-intro { padding-bottom: .5rem; }
+.practice-intro > p:not(.practice-meta, .notice) { color: var(--muted); }
+.practice-meta { display: flex; flex-wrap: wrap; gap: .25rem .75rem; color: var(--accent); font-weight: 750; font-size: .9rem; }
+.practice-meta span { color: var(--muted); font-weight: 550; }
+.practice-panel { padding: clamp(1rem, 3vw, 1.5rem); border: 1px solid var(--line); border-radius: 1rem; background: var(--surface); }
+.practice-page .button { justify-self: start; max-width: 100%; }
+.practice-remaining { color: var(--accent); font-size: .9375rem; }
+.practice-clues { display: grid; gap: .5rem; padding: 0; margin: 0; list-style: none; }
+.practice-clues summary, .practice-clue-button { min-height: 44px; padding: .65rem .75rem; font-weight: 650; cursor: pointer; }
+.practice-clues details, .practice-clue-button { border: 1px solid var(--control-border); border-radius: var(--radius); }
+.practice-clues details { background: var(--accent-soft); }
+.practice-clues details p { padding: 0 .75rem .75rem; }
+.practice-clue-button { display: flex; flex-wrap: wrap; gap: .25rem .75rem; justify-content: space-between; width: 100%; color: var(--ink); background: var(--surface); text-align: left; }
+.practice-clue-button[aria-disabled='true'] { opacity: 1; color: var(--muted); }
+.practice-clues :is(summary, button) span { color: var(--muted); font-size: .875rem; }
+.practice-clues summary span { margin-inline-start: .75rem; }
+.practice-page textarea { width: 100%; min-width: 0; resize: vertical; padding: .65rem .75rem; border: 1px solid var(--control-border); border-radius: var(--radius); font: inherit; font-size: 1rem; color: var(--ink); background: var(--surface); }
+.practice-answer { display: grid; gap: 1rem; margin: 0; }
+.practice-answer dt { font-weight: 650; }
+.practice-answer dd { margin: .25rem 0 0; color: var(--muted); white-space: pre-wrap; }
+.practice-explanation { display: grid; gap: .375rem; }
+.practice-explanation h3 { font-size: 1rem; }
+.practice-explanation p { color: var(--muted); }
+.practice-panel h2:focus { scroll-margin-top: 1rem; }

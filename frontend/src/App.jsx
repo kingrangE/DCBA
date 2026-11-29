@@ -1,10 +1,11 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { useAuth } from './context/AuthContext'
+import { AuthProvider, useAuth } from './context/AuthContext'
 import AdminPage from './pages/AdminPage'
 import DashboardPage from './pages/DashboardPage'
 import GenerationRequestsPage from './pages/GenerationRequestsPage'
 import LoginPage from './pages/LoginPage'
 import MyPage from './pages/MyPage'
+import PracticePage from './pages/PracticePage'
 import SignupPage from './pages/SignupPage'
 
 function ProtectedRoute({ children, admin = false }) {
@@ -21,7 +22,7 @@ function GuestRoute({ children }) {
   return user ? <Navigate to="/dashboard" replace /> : children
 }
 
-export default function App() {
+function AccountRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
@@ -32,6 +33,15 @@ export default function App() {
       <Route path="/mypage" element={<ProtectedRoute><MyPage /></ProtectedRoute>} />
       <Route path="/admin" element={<ProtectedRoute admin><AdminPage /></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
+    </Routes>
+  )
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/practice/order-api-latency" element={<PracticePage />} />
+      <Route path="*" element={<AuthProvider><AccountRoutes /></AuthProvider>} />
     </Routes>
   )
 }

@@ -9,10 +9,13 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 
 public class AuthRateLimitFilter extends OncePerRequestFilter {
     private final Map<String, Integer> attempts = new HashMap<>();
     private final LongSupplier clock;
+    private final Predicate<String> matches;
+    private final int limit;
     private long windowStarted;
 
     public AuthRateLimitFilter() {
@@ -20,7 +23,13 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     }
 
     AuthRateLimitFilter(LongSupplier clock) {
+        this(clock, path -> path.equals("/api/auth/login") || path.equals("/api/auth/signup"), 10);
+    }
+
+    AuthRateLimitFilter(LongSupplier clock, Predicate<String> matches, int limit) {
         this.clock = clock;
+        this.matches = matches;
+        this.limit = limit;
         this.windowStarted = clock.getAsLong();
     }
 
@@ -28,7 +37,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getServletPath();
         if (path.isEmpty()) path = request.getRequestURI().substring(request.getContextPath().length());
-        return !request.getMethod().equals("POST") || !(path.equals("/api/auth/login") || path.equals("/api/auth/signup"));
+        return !request.getMethod().equals("POST") || !matches.test(path);
     }
 
     private synchronized boolean allow(String address) {
@@ -38,7 +47,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             windowStarted = now;
         }
         int count = attempts.getOrDefault(address, 0);
-        if (count >= 10 || (count == 0 && attempts.size() >= 10_000)) return false;
+        if (count >= limit || (count == 0 && attempts.size() >= 10_000)) return false;
         attempts.put(address, count + 1);
         return true;
     }

@@ -14,6 +14,8 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
+                .addFilterBefore(new AuthRateLimitFilter(System::nanoTime,
+                        path -> path.startsWith("/api/practice/"), 180), CsrfFilter.class)
                 .addFilterAfter(new AuthRateLimitFilter(), CsrfFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .anyRequest().permitAll())
