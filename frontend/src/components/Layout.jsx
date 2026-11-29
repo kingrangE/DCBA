@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import GenerationNotifications from './GenerationNotifications'
+import ProductNav from './ProductNav'
 
 export default function Layout({ children }) {
   const { user, logout } = useAuth()
@@ -28,14 +29,10 @@ export default function Layout({ children }) {
       <a className="skip-link" href="#main-content">본문 바로가기</a>
       <header className="topbar">
         <div className="topbar-inner">
-          <NavLink className="wordmark" to="/dashboard">DCBA</NavLink>
-          <nav className="main-nav" aria-label="주요 메뉴">
-            <NavLink to="/dashboard">문제 풀기</NavLink>
-            <NavLink to="/mypage">계정 설정</NavLink>
-            {user.admin === true && <NavLink to="/admin">관리자</NavLink>}
-          </nav>
+          <ProductNav />
           <div className="account-menu">
-            <span>{user.name} 님</span>
+            <NavLink className="text-button" to="/mypage">계정 설정</NavLink>
+            {user.admin === true && <NavLink className="text-button" to="/admin">관리자</NavLink>}
             <GenerationNotifications />
             <button className="text-button" type="button" disabled={loggingOut} onClick={handleLogout}>{loggingOut ? '로그아웃 중…' : '로그아웃'}</button>
           </div>

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import AuthShell from '../components/AuthShell'
 import { useAuth } from '../context/AuthContext'
+import { problemPoolAfterAuth } from '../productRoutes'
 
 export default function LoginPage() {
   const { login } = useAuth()
@@ -17,7 +18,7 @@ export default function LoginPage() {
     setError('')
     try {
       await login(form)
-      navigate('/dashboard', { replace: true })
+      navigate(problemPoolAfterAuth(state), { replace: true })
     } catch (requestError) {
       if (requestError.status === 401) setError('닉네임과 비밀번호를 확인해 주세요.')
       else setError(requestError.status ? requestError.message : '로그인 요청에 실패했어요. 연결을 확인한 뒤 다시 시도해 주세요.')
@@ -29,7 +30,8 @@ export default function LoginPage() {
   return (
     <AuthShell
       title="로그인"
-      footer={<>아직 계정이 없나요? <Link to="/signup">회원가입</Link></>}
+      description={state?.poolSearch ? '로그인하면 선택한 주제의 문제를 바로 볼 수 있어요.' : undefined}
+      footer={<>아직 계정이 없나요? <Link to="/signup" state={state}>회원가입</Link></>}
     >
       {state?.registeredName && <p className="form-status form-status--success" role="status">회원가입이 완료됐어요. 비밀번호를 입력해 로그인하세요.</p>}
       <form className="stack-form" onSubmit={submit}>
