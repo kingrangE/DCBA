@@ -29,6 +29,7 @@ function OrderLatencyPractice({ campaign }) {
   const investigation = useRef(null)
   const debrief = useRef(null)
   const interestConfirmation = useRef(null)
+  const opinionConfirmation = useRef(null)
   const openedClues = useRef(new Map())
 
   useEffect(() => {
@@ -67,6 +68,7 @@ function OrderLatencyPractice({ campaign }) {
     if (action === 'clue') openedClues.current.get(clueId)?.focus()
     if (action === 'submit') debrief.current?.focus()
     if (action === 'interest') interestConfirmation.current?.focus()
+    if (action === 'opinion') opinionConfirmation.current?.focus()
     focusStage.current = null
   }, [progress])
 
@@ -205,23 +207,42 @@ function OrderLatencyPractice({ campaign }) {
         )}
 
         {progress?.debrief && (
-          <section className="practice-panel" aria-labelledby="interest-title">
-            <h2 id="interest-title">다음 사례에 관심 있나요?</h2>
-            {progress.interested ? (
-              <p ref={interestConfirmation} tabIndex={-1} role="status" className="notice notice--success">관심이 기록됐어요.</p>
-            ) : (
-              <form className="stack-form" onSubmit={(event) => { event.preventDefault(); void run('interest', { opinion }) }}>
-                <label>체험을 개선할 의견 (선택, 최대 280자)
-                  <textarea rows={3} maxLength={280} value={opinion} onChange={(event) => setOpinion(event.target.value)} />
-                </label>
-                {error?.action === 'interest' && failureNotice}
-                {!progress.debriefViewed && <p className="field-help">기본 해설을 본 뒤 관심을 남길 수 있어요.</p>}
-                <button className="button button--primary" disabled={Boolean(busy) || !progress.debriefViewed}>
-                  {busy === 'interest' ? '기록하는 중…' : '다음 사례도 풀고 싶어요'}
-                </button>
-              </form>
-            )}
-          </section>
+          <>
+            <section className="practice-panel" aria-labelledby="interest-title">
+              <h2 id="interest-title">다음 사례에 관심 있나요?</h2>
+              {progress.interested ? (
+                <p ref={interestConfirmation} tabIndex={-1} role="status" className="notice notice--success">관심이 기록됐어요.</p>
+              ) : (
+                <>
+                  {error?.action === 'interest' && failureNotice}
+                  {!progress.debriefViewed && <p className="field-help">기본 해설을 본 뒤 관심을 남길 수 있어요.</p>}
+                  <button type="button" className="button button--primary" disabled={Boolean(busy) || !progress.debriefViewed}
+                    onClick={() => run('interest')}>
+                    {busy === 'interest' ? '기록하는 중…' : '다음 사례도 풀고 싶어요'}
+                  </button>
+                </>
+              )}
+            </section>
+
+            <section className="practice-panel" aria-labelledby="opinion-title">
+              <h2 id="opinion-title">체험 의견</h2>
+              {progress.opinionSubmitted ? (
+                <p ref={opinionConfirmation} tabIndex={-1} role="status" className="notice notice--success">의견을 보냈어요.</p>
+              ) : (
+                <form className="stack-form" onSubmit={(event) => { event.preventDefault(); void run('opinion', { opinion }) }}>
+                  <label>체험을 개선할 의견 (선택, 최대 280자)
+                    <textarea rows={3} maxLength={280} required readOnly={busy === 'opinion'}
+                      value={opinion} onChange={(event) => setOpinion(event.target.value)} />
+                  </label>
+                  {error?.action === 'opinion' && failureNotice}
+                  {!progress.debriefViewed && <p className="field-help">기본 해설을 본 뒤 의견을 보낼 수 있어요.</p>}
+                  <button className="button button--primary" disabled={Boolean(busy) || !progress.debriefViewed}>
+                    {busy === 'opinion' ? '보내는 중…' : '의견 보내기'}
+                  </button>
+                </form>
+              )}
+            </section>
+          </>
         )}
       </main>
     </>

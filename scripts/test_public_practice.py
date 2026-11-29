@@ -63,6 +63,7 @@ def run():
         assert all(result["started"] and result["debrief"] is None for result in starts)
         guest.send("debrief", status=409)
         guest.send("interest", status=409)
+        guest.send("opinion", {"opinion": "합성 의견"}, status=409)
 
         def open_clue(clue_id):
             return guest.send("clue", {"clueId": clue_id}, status=(200, 409)) is not None
@@ -86,6 +87,8 @@ def run():
         assert not other["started"] and other["debrief"] is None
         assert all(clue["detail"] is None for clue in other["clues"])
         other_guest.send("clue", {"attemptId": str(attempt_id), "clueId": unopened}, status=409)
+        other_guest.send("interest", {"attemptId": str(attempt_id)}, status=409)
+        other_guest.send("opinion", {"attemptId": str(attempt_id), "opinion": "합성 의견"}, status=409)
 
         guest.send("submit", {"hypothesis": 42}, status=400)
         guest.send("submit", raw=b" " * 16384 + b"{}", status=413)
@@ -102,26 +105,70 @@ def run():
         assert all(clue["detail"] is None for clue in first["clues"] if clue["id"] == unopened)
         guest.send("clue", {"clueId": unopened}, status=409)
         guest.send("interest", status=409)
+        guest.send("opinion", {"opinion": "합성 의견"}, status=409)
         assert events(campaign) == {"landing_view": 1, "practice_start": 1, "answer_submitted": 1}
 
         viewed = guest.send("debrief")
         assert viewed["debriefViewed"] and guest.send("debrief") == viewed
         opinion = "합성 의견"
-        guest.send("interest", {"opinion": "a" * 281}, status=400)
-        interest = guest.send("interest", {"opinion": opinion})
-        assert interest["interested"] and guest.send("interest", {"opinion": "다른 의견"}) == interest
-        assert database.execute(
-            "SELECT opinion FROM practice_opinion WHERE attempt_id = %s", (attempt_id,)
-        ).fetchone() == (opinion,)
-        assert events(campaign) == {
+        guest.send("opinion", {"opinion": "a" * 281}, status=400)
+        guest.send("opinion", {"opinion": "   "}, status=400)
+
+        def stored_opinions(target_id):
+            return database.execute(
+                "SELECT opinion FROM practice_opinion WHERE attempt_id = %s", (target_id,)
+            ).fetchall()
+
+        def repeat(browser, action, data=None):
+            with ThreadPoolExecutor(3) as pool:
+                results = list(pool.map(lambda _: browser.send(action, data), range(3)))
+            assert results[0] == results[1] == results[2]
+            return results[0]
+
+        opinion_only = repeat(guest, "opinion", {"opinion": opinion})
+        assert opinion_only["opinionSubmitted"] and not opinion_only["interested"]
+        assert "opinion" not in opinion_only
+        assert stored_opinions(attempt_id) == [(opinion,)]
+        assert events(campaign).get("next_case_interest", 0) == 0
+        assert guest.send("landing", {"campaign": campaign}) == opinion_only
+        other_guest.send("interest", {"attemptId": str(attempt_id)}, status=409)
+        other_guest.send("opinion", {"attemptId": str(attempt_id), "opinion": "다른 의견"}, status=409)
+        assert not other_guest.send("landing")["opinionSubmitted"]
+        second_action = repeat(guest, "interest")
+        assert second_action["interested"] and second_action["opinionSubmitted"]
+        assert guest.send("opinion", {"opinion": "다른 의견"}) == second_action
+        assert guest.send("landing", {"campaign": campaign}) == second_action
+        assert stored_opinions(attempt_id) == [(opinion,)]
+
+        second_campaign = campaign + "-second"
+        other_guest.send("landing", {"campaign": second_campaign})
+        other_guest.send("start", {"campaign": second_campaign})
+        other_guest.send("submit", answer)
+        other_guest.send("debrief")
+        second_id, = database.execute(
+            "SELECT participant_id FROM practice_events WHERE campaign = %s AND event = 'practice_start'",
+            (second_campaign,),
+        ).fetchone()
+        interest_only = repeat(other_guest, "interest")
+        assert interest_only["interested"] and not interest_only["opinionSubmitted"]
+        assert stored_opinions(second_id) == []
+        assert events(second_campaign)["next_case_interest"] == 1
+        assert other_guest.send("landing", {"campaign": second_campaign}) == interest_only
+        both = repeat(other_guest, "opinion", {"opinion": "관심 뒤 합성 의견"})
+        assert both["interested"] and both["opinionSubmitted"]
+        assert other_guest.send("landing", {"campaign": second_campaign}) == both
+        assert stored_opinions(second_id) == [("관심 뒤 합성 의견",)]
+
+        expected = {
             "landing_view": 1, "practice_start": 1, "answer_submitted": 1, "debrief_viewed": 1, "next_case_interest": 1
         }
+        assert events(campaign) == events(second_campaign) == expected
         event_columns = database.execute("SELECT * FROM practice_events LIMIT 0").description
         assert [column.name for column in event_columns] == [
             "participant_id", "case_version", "campaign", "occurred_at", "event"
         ]
 
-    print("PostgreSQL practice acceptance passed: session isolation, retries, concurrent limits, and funnel separation")
+    print("PostgreSQL practice acceptance passed: session isolation, retries, concurrent limits, funnel separation, and independent interest/opinion")
 
 
 if __name__ == "__main__":

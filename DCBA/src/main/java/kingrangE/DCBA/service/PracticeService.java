@@ -88,18 +88,32 @@ public class PracticeService {
     }
 
     @Transactional
-    public Progress interest(UUID owner, String input) {
-        String opinion = normalized(input, 280, "의견은 280자 이하로 입력해 주세요.");
-        var attempt = requireAttempt(owner);
-        if (!attempt.debriefViewed()) throw conflict("해설을 본 뒤 관심을 남길 수 있어요.");
+    public Progress interest(UUID owner) {
+        var attempt = requireDebrief(owner);
         if (!attempt.interested()) {
             owned("UPDATE practice_attempt SET interested_at = clock_timestamp()" + OWNED_ATTEMPT, owner).update();
-            if (!opinion.isEmpty()) {
-                db.sql("INSERT INTO practice_opinion (attempt_id, opinion) VALUES (:id, :opinion)")
-                        .param("id", attempt.id()).param("opinion", opinion).update();
-            }
         }
         return progress(requireAttempt(owner));
+    }
+
+    @Transactional
+    public Progress opinion(UUID owner, String input) {
+        String message = "의견을 1자 이상 280자 이하로 입력해 주세요.";
+        String opinion = normalized(input, 280, message);
+        if (opinion.isEmpty()) throw new IllegalArgumentException(message);
+
+        var attempt = requireDebrief(owner);
+        db.sql("""
+                INSERT INTO practice_opinion (attempt_id, opinion) VALUES (:id, :opinion)
+                ON CONFLICT (attempt_id) DO NOTHING
+                """).param("id", attempt.id()).param("opinion", opinion).update();
+        return progress(requireAttempt(owner));
+    }
+
+    private Attempt requireDebrief(UUID owner) {
+        var attempt = requireAttempt(owner);
+        if (!attempt.debriefViewed()) throw conflict("해설을 본 뒤에 남길 수 있어요.");
+        return attempt;
     }
 
     private JdbcClient.StatementSpec owned(String sql, UUID owner) {
@@ -108,14 +122,17 @@ public class PracticeService {
 
     private Optional<Attempt> find(UUID owner, boolean lock) {
         return owned("""
-                SELECT id, clues, hypothesis, next_action, recovery, debrief_at, interested_at FROM practice_attempt
+                SELECT id, clues, hypothesis, next_action, recovery, debrief_at, interested_at,
+                    EXISTS (SELECT 1 FROM practice_opinion WHERE attempt_id = a.id) AS opinion_submitted
+                FROM practice_attempt a
                 """ + OWNED_ATTEMPT + (lock ? " FOR UPDATE" : ""), owner)
                 .query((row, number) -> {
                     String hypothesis = row.getString("hypothesis");
                     Answer answer = hypothesis == null ? null
                             : new Answer(hypothesis, row.getString("next_action"), row.getString("recovery"));
                     return new Attempt(row.getObject("id", UUID.class), row.getInt("clues"), answer,
-                            row.getObject("debrief_at") != null, row.getObject("interested_at") != null);
+                            row.getObject("debrief_at") != null, row.getObject("interested_at") != null,
+                            row.getBoolean("opinion_submitted"));
                 }).optional();
     }
 
@@ -133,7 +150,7 @@ public class PracticeService {
         Answer answer = attempt == null ? null : attempt.answer();
         return new Progress(DESCRIPTION, attempt != null, CLUE_LIMIT - Integer.bitCount(mask), clues, answer,
                 answer == null ? null : DEBRIEF, attempt != null && attempt.debriefViewed(),
-                attempt != null && attempt.interested());
+                attempt != null && attempt.interested(), attempt != null && attempt.opinionSubmitted());
     }
 
     private static String campaign(String value) {
@@ -158,12 +175,13 @@ public class PracticeService {
         return new ResponseStatusException(HttpStatus.CONFLICT, message);
     }
 
-    private record Attempt(UUID id, int clues, Answer answer, boolean debriefViewed, boolean interested) {}
+    private record Attempt(UUID id, int clues, Answer answer, boolean debriefViewed,
+                           boolean interested, boolean opinionSubmitted) {}
     public record Answer(String hypothesis, String nextAction, String recovery) {}
     public record Clue(String id, String title, String detail) {}
     public record CaseDescription(String version, String title, int minutes, int clueLimit,
                                   String introduction, String situation) {}
     public record Explanation(String title, String detail) {}
     public record Progress(CaseDescription scenario, boolean started, int remainingClues, List<Clue> clues, Answer answer,
-                           List<Explanation> debrief, boolean debriefViewed, boolean interested) {}
+                           List<Explanation> debrief, boolean debriefViewed, boolean interested, boolean opinionSubmitted) {}
 }

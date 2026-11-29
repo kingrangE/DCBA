@@ -50,7 +50,8 @@ public class PracticeController {
             case "submit" -> practice.submit(owner,
                     new Answer(text(body, "hypothesis"), text(body, "nextAction"), text(body, "recovery")));
             case "debrief" -> practice.debrief(owner);
-            case "interest" -> practice.interest(owner, text(body, "opinion"));
+            case "interest" -> practice.interest(owner);
+            case "opinion" -> practice.opinion(owner, text(body, "opinion"));
             default -> throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         };
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(progress);
