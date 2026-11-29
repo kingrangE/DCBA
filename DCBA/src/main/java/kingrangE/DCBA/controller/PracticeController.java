@@ -11,6 +11,7 @@ import java.util.UUID;
 import kingrangE.DCBA.service.PracticeService;
 import kingrangE.DCBA.service.PracticeService.Answer;
 import kingrangE.DCBA.service.PracticeService.Progress;
+import kingrangE.DCBA.service.PracticeService.Scenario;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -23,7 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.WebUtils;
 
 @RestController
-@RequestMapping("/api/practice/order-api-latency")
+@RequestMapping("/api/practice/{caseKey}")
 @ConditionalOnProperty(name = "dcba.database.postgres", havingValue = "true")
 public class PracticeController {
     private static final String OWNER = PracticeController.class.getName() + ".owner";
@@ -39,19 +40,29 @@ public class PracticeController {
     }
 
     @PostMapping(path = "/{action}", consumes = "application/json")
-    public ResponseEntity<Progress> advance(@PathVariable String action, HttpServletRequest request) throws IOException {
+    public ResponseEntity<Progress> advance(@PathVariable String caseKey, @PathVariable String action,
+                                            HttpServletRequest request) throws IOException {
+        Scenario scenario = switch (caseKey) {
+            case "order-api-latency" -> Scenario.EXERCISE;
+            case "operations-room" -> Scenario.ROOM;
+            default -> throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        };
         JsonNode body = readBody(request);
         HttpSession session = request.getSession(false);
         UUID owner = owner(session, action.equals("landing"));
         Progress progress = switch (action) {
-            case "landing" -> practice.visit(owner, text(body, "campaign"));
-            case "start" -> practice.start(owner, text(body, "campaign"), text(body, "initialHypothesis"));
-            case "clue" -> practice.open(owner, text(body, "clueId"));
-            case "submit" -> practice.submit(owner,
+            case "landing" -> practice.visit(owner, scenario, text(body, "campaign"));
+            case "start" -> practice.start(owner, scenario, text(body, "campaign"), text(body, "initialHypothesis"));
+            case "clue" -> practice.open(owner, scenario, text(body, "clueId"));
+            case "inspect", "unlock" -> {
+                if (scenario != Scenario.ROOM) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+                yield practice.investigateRoom(owner, text(body, "objectId"), text(body, "code"), action.equals("unlock"));
+            }
+            case "submit" -> practice.submit(owner, scenario,
                     new Answer(text(body, "hypothesis"), text(body, "nextAction"), text(body, "recovery")));
-            case "debrief" -> practice.debrief(owner);
-            case "interest" -> practice.interest(owner);
-            case "opinion" -> practice.opinion(owner, text(body, "opinion"));
+            case "debrief" -> practice.debrief(owner, scenario);
+            case "interest" -> practice.interest(owner, scenario);
+            case "opinion" -> practice.opinion(owner, scenario, text(body, "opinion"));
             default -> throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         };
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(progress);

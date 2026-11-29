@@ -36,7 +36,7 @@ export async function request(path, options = {}, readResponse = (response) => r
 }
 
 export const api = {
-  practice: (action, payload = {}) => request(`/api/practice/order-api-latency/${action}`, {
+  practice: (action, payload = {}) => request(`/api/practice/operations-room/${action}`, {
     method: 'POST', body: JSON.stringify(payload),
   }),
   login: (credentials) => request('/api/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
