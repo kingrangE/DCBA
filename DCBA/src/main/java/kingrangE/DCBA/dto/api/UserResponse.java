@@ -9,9 +9,12 @@ public record UserResponse(
         String name,
         String slackId,
         LocalDateTime createdAt,
-        boolean admin) {
+        boolean admin,
+        boolean googleLinked,
+        String googleEmail) {
 
     public static UserResponse from(User user, boolean admin) {
-        return new UserResponse(user.getId(), user.getName(), user.getSlackId(), user.getCreatedAt(), admin);
+        return new UserResponse(user.getId(), user.getName(), user.getSlackId(), user.getCreatedAt(), admin,
+                user.getGoogleSubject() != null, user.getGoogleEmail());
     }
 }

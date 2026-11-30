@@ -60,7 +60,11 @@ jobs:
             status=$(aws ssm get-command-invocation --command-id "$command_id" \
               --instance-id "$INSTANCE_ID" --query Status --output text 2>/dev/null) || status=Pending
             case "$status" in
-              Success) echo "EC2 deployment succeeded"; exit 0 ;;
+              Success)
+                aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+                  --query StandardOutputContent --output text | grep -E '^DCBA_CONFIG google=(set|unset) mail=(ses|resend|unset)$' || true
+                echo "EC2 deployment succeeded"
+                exit 0 ;;
               Pending|InProgress|Delayed) sleep 5 ;;
               *) echo "::error::SSM deployment $command_id ended with $status"; exit 1 ;;
             esac

@@ -79,7 +79,7 @@ trap 'exit 130' INT
 
 "${pg[@]}" pull postgres schema-migrate
 "${pg[@]}" up -d --wait --wait-timeout 120 postgres
-"${pg[@]}" run --rm --no-deps -e DCBA_REQUIRE_POSTGRES_IMPORT=0 schema-migrate
+"${pg[@]}" run --rm --no-deps -e DCBA_REQUIRE_POSTGRES_IMPORT=0 schema-migrate python -m app.migrate --schema-only
 # Reject a previously imported or populated target before stopping the live writers.
 "${pg[@]}" run --rm --no-deps schema-migrate python -c '
 from app.transfer_database import TABLES, connect, quoted

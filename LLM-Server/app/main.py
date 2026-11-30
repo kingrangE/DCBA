@@ -40,9 +40,9 @@ def health_check():
 
 def database_available():
     from app.repositories.exercise_repository import exercise_repository
-    with exercise_repository.get_connection() as connection:
-        connection.ping(reconnect=False)
-    return True
+    with exercise_repository.get_connection() as connection, connection.cursor() as cursor:
+        cursor.execute("SELECT 1 AS healthy")
+        return cursor.fetchone()["healthy"] == 1
 
 
 @app.get("/ready")

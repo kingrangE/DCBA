@@ -15,6 +15,8 @@ public interface UserRepository extends JpaRepository<User,Long> {
     @Query("select u from User u where u.id = :id")
     Optional<User> findByIdForUpdate(@Param("id") Long id);
 
+    Optional<User> findByGoogleSubject(String googleSubject);
+
     /**
      * 유저 name을 기반으로 찾기
      * @param name 유저 name

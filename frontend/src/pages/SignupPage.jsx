@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import AuthShell from '../components/AuthShell'
+import GoogleSignIn from '../components/GoogleSignIn'
+import { problemPoolAfterAuth } from '../productRoutes'
 import { useAuth } from '../context/AuthContext'
 
 export default function SignupPage() {
@@ -49,6 +51,7 @@ export default function SignupPage() {
       description="계정을 만들면 문제를 저장하고 다시 풀 수 있어요."
       footer={<>이미 계정이 있나요? <Link to="/login" state={state}>로그인</Link></>}
     >
+      <GoogleSignIn onSuccess={() => navigate(problemPoolAfterAuth(state), { replace: true })} />
       <form className="stack-form" onSubmit={submit}>
         <div className="form-field">
           <label>닉네임<input name="name" required readOnly={submitting} autoComplete="username" autoCapitalize="none" aria-describedby="nickname-help" value={form.name} onChange={change} /></label>

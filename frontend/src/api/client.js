@@ -36,10 +36,12 @@ export async function request(path, options = {}, readResponse = (response) => r
 }
 
 export const api = {
-  practice: (action, payload = {}) => request(`/api/practice/operations-room/${action}`, {
-    method: 'POST', body: JSON.stringify(payload),
-  }),
+  exercise: (id) => request(`/api/exercises/${encodeURIComponent(id)}`),
   login: (credentials) => request('/api/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
+  googleConfig: () => request('/api/auth/google'),
+  googleLogin: (credential, link) => request('/api/auth/google', {
+    method: 'POST', body: JSON.stringify({ credential, link }),
+  }),
   signup: (credentials) => request('/api/auth/signup', { method: 'POST', body: JSON.stringify(credentials) }),
   logout: () => request('/api/auth/logout', { method: 'POST' }),
   me: () => request('/api/auth/me'),

@@ -46,6 +46,7 @@ public class UserController {
 
         try {
             User user = userService.login(loginForm.getName().trim(), loginForm.getPassword());
+            session.removeAttribute("googleSignInNonce");
             request.changeSessionId();
             session.setAttribute(LOGIN_USER, user);
             return userResponse(user);

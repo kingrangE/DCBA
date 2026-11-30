@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import AuthShell from '../components/AuthShell'
+import GoogleSignIn from '../components/GoogleSignIn'
 import { useAuth } from '../context/AuthContext'
 import { problemPoolAfterAuth } from '../productRoutes'
 
@@ -33,6 +34,7 @@ export default function LoginPage() {
       description={state?.poolSearch ? '로그인하면 선택한 주제의 문제를 바로 볼 수 있어요.' : undefined}
       footer={<>아직 계정이 없나요? <Link to="/signup" state={state}>회원가입</Link></>}
     >
+      <GoogleSignIn onSuccess={() => navigate(problemPoolAfterAuth(state), { replace: true })} />
       {state?.registeredName && <p className="form-status form-status--success" role="status">회원가입이 완료됐어요. 비밀번호를 입력해 로그인하세요.</p>}
       <form className="stack-form" onSubmit={submit}>
         <label>닉네임<input name="name" required readOnly={submitting} autoComplete="username" autoCapitalize="none" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>

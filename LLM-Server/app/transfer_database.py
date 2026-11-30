@@ -12,12 +12,17 @@ from psycopg.types.json import set_json_loads
 from app.postgres import connect as connect_postgres
 
 TABLES = {
-    "user": ("id", "name", "password", "slack_id", "created_at"),
+    "user": ("id", "name", "password", "slack_id", "created_at", "google_subject", "google_email"),
     "exercise": ("id", "subject", "level", "question", "answer", "created_at"),
+    "guide_seed_receipt": ("scenario_key",),
+    "reviewed_guide": ("exercise_id", "scenario_key", "mechanism", "title", "summary", "body"),
     "selected_exercise": ("id", "user_id", "exercise_id", "custom_answer", "review_again"),
     "banned_exercise": ("id", "user_id", "exercise_id"),
     "generation_task": ("task_id", "exercise_id", "requester_id", "completed_at", "read_at", "completion_type"),
     "exercise_generation_history": ("exercise_id", "subject", "level", "concept", "objective", "question_type", "rules_version"),
+    "mail_subscription": ("user_id", "enabled", "weekday_counts", "subjects", "unsubscribe_token", "next_date",
+                          "last_prepared", "pending_key", "pending_provider", "claimed", "pending_payload", "subscribed_email"),
+    "mail_guide_history": ("user_id", "exercise_id", "scenario_key", "issue_date"),
     "deleted_exercise": ("exercise_id",),
     "exercise_feedback_rubric": ("exercise_id", "criteria_json"),
 }
@@ -69,7 +74,9 @@ def schema_check(cursor, engine):
 def rows(connection, engine, table):
     columns = TABLES[table]
     names = ", ".join(quoted(engine, name) for name in columns)
-    query = f"SELECT {names} FROM {quoted(engine, table)} ORDER BY {quoted(engine, columns[0])}"
+    order_columns = columns[:2] if table == "mail_guide_history" else columns[:1]
+    order = ", ".join(quoted(engine, col) for col in order_columns)
+    query = f"SELECT {names} FROM {quoted(engine, table)} ORDER BY {order}"
     cursor = connection.cursor(name=f"dcba_transfer_{table}") if engine == "postgres" else connection.cursor(pymysql.cursors.SSCursor)
     with cursor:
         cursor.execute(query)
@@ -80,6 +87,8 @@ def rows(connection, engine, table):
 def normalized(table, row):
     if table == "user":
         return (row[0], row[1].rstrip(" "), *row[2:])
+    if table == "mail_subscription":
+        return (row[0], bool(row[1]), *row[2:9], bool(row[9]), *row[10:])
     if table == "selected_exercise":
         return (*row[:-1], bool(row[-1]))
     return tuple(row)

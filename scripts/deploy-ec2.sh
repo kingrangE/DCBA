@@ -33,6 +33,16 @@ fi
 "${compose[@]}" up -d --no-build --wait --wait-timeout 120
 curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 2 \
   --output /dev/null http://127.0.0.1:8080/api/auth/csrf
+curl --fail --silent --show-error --output /dev/null 'http://127.0.0.1:8080/api/guides?limit=1'
+# Report configuration presence only. Provider permissions and delivery require separate verification.
+"${compose[@]}" exec -T dcba-app sh -c '
+  google=unset; mail=unset
+  if [ -n "$GOOGLE_CLIENT_ID" ]; then google=set; fi
+  if [ -n "$DCBA_MAIL_FROM" ] && [ -n "$DCBA_PUBLIC_URL" ]; then
+    if [ -n "$RESEND_API_KEY" ]; then mail=resend; elif [ -n "$DCBA_MAIL_REGION" ]; then mail=ses; fi
+  fi
+  echo "DCBA_CONFIG google=$google mail=$mail"
+'
 echo "DCBA $release is serving web requests"
 if [[ ! -f ../postgres.enabled ]]; then
   "${compose[@]}" up -d --no-build --no-deps --force-recreate search-index

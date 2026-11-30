@@ -22,13 +22,13 @@ class NvidiaGenerator:
     def close(self) -> None:
         self._client.close()
 
-    def generate(self, messages: list[dict[str, str]], *, timeout: float | None = None, on_usage=None) -> str:
+    def generate(self, messages: list[dict[str, str]], *, timeout: float | None = None, on_usage=None, max_tokens: int = 1536) -> str:
         is_nemotron_ultra = self.model == "nvidia/nemotron-3-ultra-550b-a55b"
         client = self._client if timeout is None else self._client.with_options(timeout=timeout)
         response = client.chat.completions.create(
             model=self.model,
             messages=messages,
-            max_tokens=1536,
+            max_tokens=max_tokens,
             temperature=0.2,
             top_p=0.9,
             # Nemotron Ultra's default reasoning can exhaust the budget before emitting an answer.

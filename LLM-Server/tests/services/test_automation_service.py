@@ -77,7 +77,8 @@ def test_automatic_generation_uses_configured_interval(monkeypatch, mocker):
     scheduler = mocker.patch.object(service, "scheduler")
     scheduler.running = False
     service.start_producer()
-    scheduler.add_job.assert_called_once_with(service._produce_job, "interval", seconds=600)
+    scheduler.add_job.assert_any_call(service._produce_job, "interval", seconds=600)
+    scheduler.add_job.assert_any_call(service._publish_guide, "interval", hours=4, max_instances=1, coalesce=True)
     scheduler.start.assert_called_once()
 
 

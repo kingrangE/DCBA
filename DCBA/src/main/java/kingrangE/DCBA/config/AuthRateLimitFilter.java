@@ -23,7 +23,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     }
 
     AuthRateLimitFilter(LongSupplier clock) {
-        this(clock, path -> path.equals("/api/auth/login") || path.equals("/api/auth/signup"), 10);
+        this(clock, path -> path.equals("/api/auth/login") || path.equals("/api/auth/signup") || path.equals("/api/auth/google"), 10);
     }
 
     AuthRateLimitFilter(LongSupplier clock, Predicate<String> matches, int limit) {

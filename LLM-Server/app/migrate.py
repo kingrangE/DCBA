@@ -56,11 +56,11 @@ def index_exercise_questions(cursor):
         after_id = last_id
 
 
-def migrate(*, search_index=False):
+def migrate(*, search_index=False, seed_guides=False):
     if os.getenv("DB_ENGINE") == "postgres":
         from app.migrate_postgres import migrate as migrate_postgres
 
-        return migrate_postgres()
+        return migrate_postgres(seed_guides=seed_guides)
     connection = pymysql.connect(
         host=os.getenv("MARIADB_HOST", "localhost"),
         port=int(os.getenv("MARIADB_PORT", "3306")),
@@ -170,6 +170,22 @@ def migrate(*, search_index=False):
                 sql = Path(__file__).resolve().parent.parent / "migrations/009_generation_concept_index.sql"
                 cursor.execute(sql.read_text())
                 cursor.execute("INSERT INTO schema_migration (version) VALUES (9)")
+            migrations = Path(__file__).resolve().parents[1] / "migrations"
+            for path in sorted(migrations.glob("[0-9][0-9][0-9]_*.sql")):
+                version = int(path.name.split("_", 1)[0])
+                if version < 10:
+                    continue
+                cursor.execute("SELECT version FROM schema_migration WHERE version = %s", (version,))
+                if not cursor.fetchone():
+                    for statement in path.read_text().split(";"):
+                        if statement.strip():
+                            cursor.execute(statement)
+                    cursor.execute("INSERT INTO schema_migration (version) VALUES (%s)", (version,))
+            if seed_guides:
+                from app.guide_seed import install_guides
+                connection.begin()
+                install_guides(cursor, postgres=False)
+                connection.commit()
     finally:
         connection.close()
 
@@ -177,4 +193,6 @@ def migrate(*, search_index=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--search-index", action="store_true", help="backfill the index after the required schema is ready")
-    migrate(search_index=parser.parse_args().search_index)
+    parser.add_argument("--schema-only", action="store_true", help="Prepare an empty cutover destination")
+    args = parser.parse_args()
+    migrate(search_index=args.search_index, seed_guides=not args.schema_only)
