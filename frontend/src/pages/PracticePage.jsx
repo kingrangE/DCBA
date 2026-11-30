@@ -11,6 +11,10 @@ const reportFields = [
 
 const shortLabels = { briefing: '경보판', monitor: '모니터', drawer: '기록함', cabinet: '케이스', terminal: '복구 단말' }
 
+const slowWritesGuide = (
+  <a className="button button--secondary" href="/guides/slow-writes.html">저장 요청이 느려졌을 때 무엇부터 확인할까?</a>
+)
+
 export default function PracticePage() {
   const [params] = useSearchParams()
   const value = params.get('campaign') ?? ''
@@ -136,6 +140,7 @@ function OperationsRoom({ campaign }) {
           <div><h1>{progress?.scenario.title ?? '오늘의 추리'}</h1><p>{progress?.scenario.situation}</p></div>
           {progress && <span className="operations-duration">약 {progress.scenario.minutes}분 · 가입 없이</span>}
         </header>
+        <div className="card-actions">{slowWritesGuide}</div>
         {!progress && !problem && <p role="status">운영실을 불러오는 중이에요.</p>}
         {!progress && problem && (
           <div className="notice notice--error">
@@ -220,6 +225,7 @@ function OperationsRoom({ campaign }) {
                 {reportFields.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{progress.answer[key]}</dd></div>)}
               </dl></details>
               <div className="card-actions">
+                {slowWritesGuide}
                 <Link className="button button--secondary" to={`/dashboard?q=${encodeURIComponent('잠금')}`}>잠금 관련 문제 풀기</Link>
                 <Link className="button button--secondary" to={`/dashboard?q=${encodeURIComponent('트랜잭션')}`}>트랜잭션 문제 풀기</Link>
               </div>
