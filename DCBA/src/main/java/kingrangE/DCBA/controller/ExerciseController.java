@@ -104,6 +104,15 @@ public class ExerciseController {
         return Character.isSpaceChar(character) || (character >= '\t' && character <= '\r') || character == '\uFEFF';
     }
 
+    @GetMapping("/{exerciseId}")
+    public ExerciseResponse exercise(@PathVariable Long exerciseId, HttpSession session) {
+        Long userId = requireUser(session).getId();
+        Exercise exercise = exerciseService.findExercise(exerciseId);
+        List<Long> ids = List.of(exerciseId);
+        return ExerciseResponse.from(exercise, Set.copyOf(exerciseService.getSavedExerciseIds(userId, ids)),
+                Set.copyOf(exerciseService.getBannedExerciseIds(userId, ids)));
+    }
+
     @GetMapping("/options")
     public Map<String, List<Map<String, Object>>> options(HttpSession session) {
         requireUser(session);

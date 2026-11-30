@@ -1,0 +1,98 @@
+.guide-visual {
+  width: 144px;
+  height: 136px;
+  flex: 0 0 144px;
+  position: relative;
+  isolation: isolate;
+  pointer-events: none;
+}
+.guide-visual::before {
+  content: "";
+  position: absolute;
+  inset: auto 19px 13px 26px;
+  height: 14px;
+  border-radius: 50%;
+  background: #1d4d9029;
+  filter: blur(7px);
+}
+.guide-visual i,
+.guide-visual i::before,
+.guide-visual i::after { position: absolute; }
+.guide-visual i { display: block; }
+.guide-visual i:nth-child(1) { --layer: 0; }
+.guide-visual i:nth-child(2) { --layer: 1; }
+.guide-visual i:nth-child(3) { --layer: 2; }
+
+[data-route="r17"] .guide-visual i {
+  left: 20px;
+  bottom: calc(18px + 22px * var(--layer));
+  width: 104px;
+  height: 44px;
+  border-radius: 50% / 35%;
+  background: linear-gradient(95deg, #93c9ff, #579fff 27%, #4286f7 62%, #306be2);
+  box-shadow: inset 0 -2px 2px #2460ca33;
+}
+[data-route="r17"] .guide-visual i::before {
+  content: "";
+  inset: 0 0 auto;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(155deg, #d0ebff 5%, #86bcff 80%);
+  box-shadow: inset 0 -1px 1px #d4ebff;
+}
+[data-route="r17"] .guide-visual i::after {
+  content: "";
+  left: 15px;
+  bottom: 9px;
+  width: 5px;
+  height: 4px;
+  border-radius: 50%;
+  background: #e5f5ff;
+}
+[data-route="cache"] .guide-visual i {
+  left: 30px;
+  bottom: calc(25px + 16px * var(--layer));
+  width: 84px;
+  height: 72px;
+  transform: rotate(-28deg) skewX(19deg) scaleY(.77);
+  border-radius: 12px;
+  background: linear-gradient(140deg, #ddf1ff, #76b7ff 72%, #599dfa);
+  box-shadow: -3px 5px 0 #508fe9, -4px 7px 5px #30589d24;
+}
+[data-route="cache"] .guide-visual i:last-child::before {
+  content: "";
+  top: 18px;
+  left: 15px;
+  width: 47px;
+  height: 5px;
+  border-radius: 5px;
+  background: #4e94e8;
+  box-shadow: 0 12px 0 #67a4ee, 0 24px 0 #84b7f2;
+}
+[data-route="event"] .guide-visual i {
+  width: 90px;
+  height: 53px;
+  left: calc(17px + 9px * var(--layer));
+  bottom: calc(27px + 14px * var(--layer));
+  transform: rotate(calc(-20deg + 4deg * var(--layer)));
+  border-radius: 11px;
+  background: linear-gradient(130deg, #c3e6ff, #79b6ff 55%, #5799fa);
+  box-shadow: 0 3px 0 #4485dc, 0 6px 8px #224a872b;
+}
+[data-route="event"] .guide-visual i::before {
+  content: "";
+  top: 0;
+  bottom: 0;
+  right: 21px;
+  border-left: 2px dashed #458cdd;
+}
+[data-route="event"] .guide-visual i:last-child::after {
+  content: "";
+  top: 20px;
+  left: 16px;
+  width: 29px;
+  height: 5px;
+  border-radius: 3px;
+  background: #f2f9ff;
+  box-shadow: 0 9px 0 #d6ecff;
+}

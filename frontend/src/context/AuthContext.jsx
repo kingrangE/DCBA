@@ -22,6 +22,11 @@ export function AuthProvider({ children }) {
       const loggedInUser = await api.login(credentials)
       setUser(loggedInUser)
     },
+    googleLogin: async (credential) => {
+      const account = await api.googleLogin(credential, Boolean(user))
+      setUser(account)
+      return account
+    },
     signup: api.signup,
     logout: async () => {
       await api.logout()

@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 @Table(name = "`user`")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-@AllArgsConstructor
+
 public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -28,6 +28,24 @@ public class User {
 
     @Column(nullable = true)
     private String slackId;
+
+    @Column(length = 255, unique = true)
+    private String googleSubject;
+
+    @Column(length = 254)
+    private String googleEmail;
+
+    public User(Long id, String name, String password, LocalDateTime createdAt, String slackId) {
+        this(name, password);
+        this.id = id;
+        this.createdAt = createdAt;
+        this.slackId = slackId;
+    }
+
+    public void connectGoogle(String subject, String email) {
+        this.googleSubject = subject;
+        this.googleEmail = email;
+    }
 
     @Builder
     public User(String name, String password) {

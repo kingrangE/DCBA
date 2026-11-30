@@ -5,15 +5,17 @@ import DashboardPage from './pages/DashboardPage'
 import GenerationRequestsPage from './pages/GenerationRequestsPage'
 import LoginPage from './pages/LoginPage'
 import MyPage from './pages/MyPage'
-import PracticePage from './pages/PracticePage'
+import { useEffect } from 'react'
+import GuidePage from './pages/GuidePage'
+import LinkedExercisePage from './pages/LinkedExercisePage'
 import SignupPage from './pages/SignupPage'
-import { practicePath, problemPoolAfterAuth } from './productRoutes'
+import { problemPoolAfterAuth } from './productRoutes'
 
 function ProtectedRoute({ children, admin = false }) {
   const { user, loading } = useAuth()
   const { pathname, search } = useLocation()
   if (loading) return <div className="screen-loader">DCBA를 불러오는 중...</div>
-  if (!user) return <Navigate to="/login" replace state={pathname === '/dashboard' ? { poolSearch: search } : undefined} />
+  if (!user) return <Navigate to="/login" replace state={{ poolSearch: search, settings: pathname === '/mypage' }} />
   if (admin && user.admin !== true) return <Navigate to="/dashboard" replace />
   return children
 }
@@ -30,7 +32,7 @@ function AccountRoutes() {
     <Routes>
       <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
       <Route path="/signup" element={<GuestRoute><SignupPage /></GuestRoute>} />
-      <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+      <Route path="/dashboard" element={<ProtectedRoute><PoolRoute /></ProtectedRoute>} />
       <Route path="/generation-requests/:requestId" element={<ProtectedRoute><GenerationRequestsPage /></ProtectedRoute>} />
       <Route path="/generation-requests" element={<Navigate to="/dashboard" replace />} />
       <Route path="/mypage" element={<ProtectedRoute><MyPage /></ProtectedRoute>} />
@@ -44,13 +46,20 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<HomeRedirect />} />
-      <Route path={practicePath} element={<PracticePage />} />
+      <Route path="/practice/*" element={<HomeRedirect />} />
+      <Route path="/guides/:exerciseId" element={<GuidePage />} />
       <Route path="*" element={<AuthProvider><AccountRoutes /></AuthProvider>} />
     </Routes>
   )
 }
 
-function HomeRedirect() {
+function PoolRoute() {
   const { search } = useLocation()
-  return <Navigate to={{ pathname: practicePath, search }} replace />
+  const id = new URLSearchParams(search).get('exerciseId')
+  return id === null ? <DashboardPage /> : <LinkedExercisePage key={id} id={id} />
+}
+
+function HomeRedirect() {
+  useEffect(() => { window.location.replace('/guides/slow-writes.html' + window.location.hash) }, [])
+  return <a href="/guides/slow-writes.html">실무 가이드 열기</a>
 }

@@ -6,7 +6,7 @@ from pathlib import Path
 from app.postgres import connect
 
 
-def migrate(*, require_import=None):
+def migrate(*, require_import=None, seed_guides=False):
     if require_import is None:
         require_import = os.getenv("DCBA_REQUIRE_POSTGRES_IMPORT") == "1"
     with connect() as connection, connection.cursor() as cursor:
@@ -24,3 +24,6 @@ def migrate(*, require_import=None):
             cursor.execute("SELECT 1 FROM dcba_cutover WHERE source_engine = 'maria'")
             if not cursor.fetchone():
                 raise RuntimeError("Complete and verify the MariaDB import before enabling PostgreSQL")
+        if seed_guides:
+            from app.guide_seed import install_guides
+            install_guides(cursor, postgres=True)

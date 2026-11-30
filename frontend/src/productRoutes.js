@@ -1,6 +1,5 @@
-export const practicePath = '/practice/order-api-latency'
-
 export function problemPoolAfterAuth(state) {
+  if (state?.settings === true) return { pathname: '/mypage', search: '' }
   const search = state?.poolSearch
   return {
     pathname: '/dashboard',

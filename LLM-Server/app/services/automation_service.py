@@ -222,8 +222,22 @@ class AutomationService:
         # 아직 안돌아가고 있으면 scheduler에 잡 넣고 시작
         if self.auto_generation_enabled and not self.scheduler.running:
             self.scheduler.add_job(self._produce_job, 'interval', seconds=self.generation_interval_seconds)
+            self.scheduler.add_job(self._publish_guide, "interval", hours=4, max_instances=1, coalesce=True)
             self.scheduler.start()
             print(f"[Start] Automatic generation interval: {self.generation_interval_seconds}s")
+
+    def _publish_guide(self):
+        from app.editorial import publish
+        from app.repositories.exercise_repository import exercise_repository
+        if self.queue.is_auto_generation_paused():
+            return
+        try:
+            publish(exercise_repository, exercise_service.client)
+        except ValueError:
+            TASK_RESULTS.labels("editorial_rejection").inc()
+        except Exception:
+            TASK_RESULTS.labels("editorial_failure").inc()
+            raise
 
     def _produce_job(self):
         # 랜덤 선택

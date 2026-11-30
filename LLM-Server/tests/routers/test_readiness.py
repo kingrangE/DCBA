@@ -5,6 +5,16 @@ from app.main import app, monitor_generation, GENERATION_READY
 from app.services.automation_service import automation_service
 
 
+def test_readiness_uses_a_query_supported_by_both_database_drivers(mocker):
+    from app.main import database_available
+    connect = mocker.patch("app.repositories.exercise_repository.exercise_repository.get_connection")
+    connection = connect.return_value.__enter__.return_value
+    cursor = connection.cursor.return_value.__enter__.return_value
+    cursor.fetchone.return_value = {"healthy": 1}
+    assert database_available()
+    cursor.execute.assert_called_once_with("SELECT 1 AS healthy")
+
+
 @pytest.mark.parametrize("condition", ["healthy", "on_demand", "paused", "database", "redis", "stopped", "stale", "warming", "backlog", "generation", "producer", "failed_storage", "pause_storage"])
 def test_readiness_reports_generation_and_dependency_failures(client, mocker, condition):
     mocker.patch("app.main.database_available", return_value=True)

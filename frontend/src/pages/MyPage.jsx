@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import MailPreferences from '../components/MailPreferences'
 import Layout from '../components/Layout'
 import { useAuth } from '../context/AuthContext'
 
@@ -33,6 +34,7 @@ export default function MyPage() {
             <div><dt>가입일</dt><dd>{user.createdAt ? new Date(user.createdAt).toLocaleDateString('ko-KR') : '정보 없음'}</dd></div>
           </dl>
         </section>
+        <MailPreferences user={user} />
         <section className="profile-card">
           <h2>Slack 설정</h2>
           <p className="muted">{user.slackId ? '멤버 ID가 등록되어 있어요.' : '등록된 멤버 ID가 없어요.'}</p>

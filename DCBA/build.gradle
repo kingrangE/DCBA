@@ -21,12 +21,15 @@ repositories {
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	implementation 'org.springframework.boot:spring-boot-starter-security'
+	implementation 'org.springframework.security:spring-security-oauth2-jose'
 	//lombok
 	compileOnly 'org.projectlombok:lombok'
 	annotationProcessor 'org.projectlombok:lombok'
 
 	//json
 	implementation 'com.fasterxml.jackson.core:jackson-databind'
+	implementation 'org.commonmark:commonmark-ext-gfm-tables:0.33.0'
+	implementation 'software.amazon.awssdk:sesv2:2.59.13'
 
 	//maria DB
 	runtimeOnly 'org.mariadb.jdbc:mariadb-java-client'

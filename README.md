@@ -83,6 +83,16 @@ docker compose -p dcba --profile llm logs -f llm-server
 
 ## 6. 선택 설정
 
+### 실무 가이드 메일
+
+문제 풀에 있는 문항으로 초고를 작성하고 퇴고·기술 검토·유사 사례 검사를 거쳐 발행합니다. [가이드 발행 절차와 운영 명령](docs/editorial-guides.md)
+
+EC2에서는 `DCBA_MAIL_REGION`에 SES 리전, `DCBA_MAIL_FROM`에 해당 리전에서 인증한 발신 주소, `DCBA_PUBLIC_URL`에 학습자가 접속하는 HTTPS origin을 설정합니다. EC2 인스턴스 역할에 발신 주소를 제한한 `ses:SendEmail` 권한이 필요하고, 컨테이너에서 해당 역할의 자격 증명을 받을 수 있어야 합니다. SES 샌드박스에서는 인증한 수신자 또는 메일박스 시뮬레이터로만 시험할 수 있습니다. Resend를 사용할 경우 인증한 발신 주소와 `RESEND_API_KEY`를 지정합니다. 두 공급자를 설정하면 Resend를 사용하며, 예약한 메일은 최초 선택한 공급자에서만 처리합니다. [SES 운영 발송 준비](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html)
+
+Google 이메일이 확인된 이용자가 마이페이지에서 수신에 동의하면, 한국 시간 오전 9시부터 정한 요일에 한 통으로 보냅니다. 해당 분야에서 검수가 끝난 미발송 사례가 부족하면 있는 만큼만 보내고, 한 편도 없으면 그날은 쉽니다. 링크에는 공개 가이드와 문제 풀의 정확한 문제 ID가 들어갑니다. 해지 링크는 브라우저로 열고 버튼을 눌러 해지합니다.
+
+SES는 전송 전에 DB에 발송 시도를 확정합니다. 접수 여부를 알 수 없는 타임아웃이나 프로세스 중단은 같은 원고를 재전송하지 않으므로 드물게 한 회차가 누락될 수 있습니다. 명시적인 요청 제한(429)은 다시 시도합니다. Resend는 당일에만 같은 요청 키와 본문으로 재시도합니다. 메일 본문이나 주소를 운영 로그에 남기지 않습니다. [AWS 발송 API](https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendEmail.html) · [Resend 중복 방지](https://resend.com/docs/dashboard/emails/idempotency-keys)
+
 | 조건 | 설정 |
 |---|---|
 | 기본값으로 실행 | `.env` 파일 불필요 |
@@ -102,6 +112,10 @@ cp .env.example .env
 | `FRONTEND_PORT` | `80` | Web 외부 포트 |
 | `DCBA_SERVER_PORT` | `8080` | Spring API 외부 포트 |
 | `LLM_API_KEY` | 비어 있음 | 내부 직접 생성 API 인증 키, 미설정 시 해당 API 비활성화 |
+
+### Google 로그인
+
+Google Cloud Console에서 웹 애플리케이션용 OAuth 클라이언트를 만든 뒤, 승인된 JavaScript 원본에 사용자가 접속할 주소를 등록합니다. 로컬 개발은 실제 포트를 포함한 `http://localhost:5173` 같은 주소를 사용하고 운영은 HTTPS 도메인을 사용합니다. 받은 클라이언트 ID를 `.env`의 `GOOGLE_CLIENT_ID`에 넣고 `dcba-app`을 다시 띄우면 로그인 화면에서 Google 버튼을 사용할 수 있습니다. 서버가 ID 토큰을 검증하는 팝업 방식이며 클라이언트 비밀키와 Gmail 읽기 권한은 필요하지 않습니다. 기존 닉네임 사용자는 먼저 로그인한 뒤 계정 설정에서 Google 계정을 연결하면 저장한 문제를 이어서 볼 수 있습니다. [Google Identity 웹 설정](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)
 
 ## 서비스 이미지
 ![](assets/main_image.png)

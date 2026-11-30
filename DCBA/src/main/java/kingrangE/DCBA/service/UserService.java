@@ -66,7 +66,7 @@ public class UserService {
             throw new UserRequestException("존재하지 않는 아이디입니다.");
         }
         String userPassword = user.getPassword();
-        if (!BCrypt.checkpw(password, userPassword)) {
+        if ("!".equals(userPassword) || !BCrypt.checkpw(password, userPassword)) {
             throw new UserRequestException("비밀번호가 틀립니다.");
         }
         return user;
@@ -77,11 +77,12 @@ public class UserService {
      * @param userId user Id
      * @param slackId 업데이트할 slackId
      */
+    @org.springframework.transaction.annotation.Transactional
     public void updateSlackId(Long userId, String slackId) {
         if (slackId.isEmpty()){
             return;
         }
-        User user = userRepo.findById(userId).orElseThrow(() -> new IllegalArgumentException("User not found"));
+        User user = userRepo.findByIdForUpdate(userId).orElseThrow(() -> new IllegalArgumentException("User not found"));
         user.updateSlackId(slackId);
         userRepo.save(user);
     }
