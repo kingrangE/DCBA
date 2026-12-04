@@ -1,0 +1,47 @@
+name: Configure DCBA HTTPS
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  configure:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      INSTANCE_ID: ${{ vars.DCBA_EC2_INSTANCE_ID }}
+      AWS_REGION: ap-northeast-2
+      AWS_PAGER: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: ${{ vars.DCBA_EC2_ROLE_ARN }}
+      - name: Configure and verify HTTPS
+        run: |
+          jq -n --rawfile script scripts/configure-dcba-domain.sh \
+            '{commands: ["bash -s <<\u0027DCBA_DOMAIN_SETUP\u0027\n" + $script + "\nDCBA_DOMAIN_SETUP"]}' > "$RUNNER_TEMP/domain.json"
+          command_id=$(aws ssm send-command --document-name AWS-RunShellScript \
+            --instance-ids "$INSTANCE_ID" --parameters "file://$RUNNER_TEMP/domain.json" \
+            --query 'Command.CommandId' --output text)
+          for _ in {1..80}; do
+            status=$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+              --query Status --output text 2>/dev/null) || status=Pending
+            case "$status" in
+              Success)
+                curl -fsS 'https://dcba.duskink.com/guides/slow-writes.html' >/dev/null
+                exit 0 ;;
+              Pending|InProgress|Delayed) sleep 5 ;;
+              *)
+                aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+                  --query StandardErrorContent --output text
+                exit 1 ;;
+            esac
+          done
+          exit 1
