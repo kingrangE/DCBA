@@ -45,7 +45,7 @@ if [[ ! -e "$site" ]]; then
   systemctl reload nginx
 fi
 printf dcba > "$webroot/.well-known/acme-challenge/dcba-setup"
-[[ "$(curl -fsS -H "Host: $domain" http://127.0.0.1/.well-known/acme-challenge/dcba-setup)" == dcba ]]
+[[ "$(curl -fsS --retry 5 --retry-all-errors --retry-delay 1 -H "Host: $domain" http://127.0.0.1/.well-known/acme-challenge/dcba-setup)" == dcba ]]
 rm -f "$webroot/.well-known/acme-challenge/dcba-setup"
 certbot certonly --webroot --webroot-path "$webroot" --cert-name "$domain" -d "$domain" \
   --non-interactive --agree-tos --keep-until-expiring --register-unsafely-without-email
@@ -72,7 +72,7 @@ test -s "$cert/fullchain.pem"
 install -m 644 "$work/site" "$site"
 nginx -t
 systemctl reload nginx
-curl -fsS --resolve "$domain:443:127.0.0.1" "https://$domain/guides/slow-writes.html" >/dev/null
+curl -fsS --retry 5 --retry-all-errors --retry-delay 1 --resolve "$domain:443:127.0.0.1" "https://$domain/guides/slow-writes.html" >/dev/null
 install -d /etc/letsencrypt/renewal-hooks/deploy
 printf '#!/bin/sh\nnginx -t && systemctl reload nginx\n' > /etc/letsencrypt/renewal-hooks/deploy/dcba-nginx-reload
 chmod 755 /etc/letsencrypt/renewal-hooks/deploy/dcba-nginx-reload
