@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -eu
+
+domain=dcba.duskink.com
+webroot=/var/www/dcba-acme
+site=/etc/nginx/conf.d/dcba-domain.conf
+cert="/etc/letsencrypt/live/$domain"
+exec 9>/opt/dcba/deploy.lock
+flock 9
+command -v certbot >/dev/null
+curl -fsS http://127.0.0.1:8080/health >/dev/null
+install -d -m 755 "$webroot/.well-known/acme-challenge"
+work=$(mktemp -d)
+if [[ -e "$site" ]]; then cp "$site" "$work/previous"; fi
+committed=false
+cleanup() {
+  if [[ "$committed" != true ]]; then
+    if [[ -e "$work/previous" ]]; then cp "$work/previous" "$site"; else rm -f "$site"; fi
+    nginx -t && systemctl reload nginx
+  fi
+  rm -rf "$work"
+}
+trap cleanup EXIT
+cat > "$work/http" <<'NGINX'
+server {
+    listen 80;
+    server_name dcba.duskink.com;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/dcba-acme;
+        try_files $uri =404;
+    }
+    location / {
+        return 301 https://dcba.duskink.com$request_uri;
+    }
+}
+NGINX
+if [[ ! -e "$site" ]]; then
+  install -m 644 "$work/http" "$site"
+  nginx -t
+  systemctl reload nginx
+fi
+printf dcba > "$webroot/.well-known/acme-challenge/dcba-setup"
+[[ "$(curl -fsS -H "Host: $domain" http://127.0.0.1/.well-known/acme-challenge/dcba-setup)" == dcba ]]
+rm -f "$webroot/.well-known/acme-challenge/dcba-setup"
+certbot certonly --webroot --webroot-path "$webroot" --cert-name "$domain" -d "$domain" \
+  --non-interactive --agree-tos --keep-until-expiring --register-unsafely-without-email
+cat "$work/http" > "$work/site"
+cat >> "$work/site" <<'NGINX'
+
+server {
+    listen 443 ssl;
+    server_name dcba.duskink.com;
+
+    ssl_certificate /etc/letsencrypt/live/dcba.duskink.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/dcba.duskink.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}
+NGINX
+test -s "$cert/fullchain.pem"
+install -m 644 "$work/site" "$site"
+nginx -t
+systemctl reload nginx
+curl -fsS --resolve "$domain:443:127.0.0.1" "https://$domain/guides/slow-writes.html" >/dev/null
+install -d /etc/letsencrypt/renewal-hooks/deploy
+printf '#!/bin/sh\nnginx -t && systemctl reload nginx\n' > /etc/letsencrypt/renewal-hooks/deploy/dcba-nginx-reload
+chmod 755 /etc/letsencrypt/renewal-hooks/deploy/dcba-nginx-reload
+committed=true
