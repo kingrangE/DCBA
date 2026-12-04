@@ -7,8 +7,12 @@ site=/etc/nginx/conf.d/dcba-domain.conf
 cert="/etc/letsencrypt/live/$domain"
 exec 9>/opt/dcba/deploy.lock
 flock 9
-command -v certbot >/dev/null
-curl -fsS http://127.0.0.1:8080/health >/dev/null
+export PATH="$PATH:/snap/bin"
+if ! command -v certbot >/dev/null; then
+  apt-get update -qq
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq certbot
+fi
+curl -fsS http://127.0.0.1:8080/api/auth/csrf >/dev/null
 install -d -m 755 "$webroot/.well-known/acme-challenge"
 work=$(mktemp -d)
 if [[ -e "$site" ]]; then cp "$site" "$work/previous"; fi
@@ -73,3 +77,6 @@ install -d /etc/letsencrypt/renewal-hooks/deploy
 printf '#!/bin/sh\nnginx -t && systemctl reload nginx\n' > /etc/letsencrypt/renewal-hooks/deploy/dcba-nginx-reload
 chmod 755 /etc/letsencrypt/renewal-hooks/deploy/dcba-nginx-reload
 committed=true
+if systemctl cat certbot.timer >/dev/null 2>&1; then
+  systemctl enable --now certbot.timer
+fi
