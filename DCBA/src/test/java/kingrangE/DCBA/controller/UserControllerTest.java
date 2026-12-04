@@ -2,11 +2,8 @@ package kingrangE.DCBA.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import kingrangE.DCBA.domain.User;
-import kingrangE.DCBA.dto.LoginForm;
-import kingrangE.DCBA.dto.api.UserResponse;
 import kingrangE.DCBA.service.GenerationAdminService;
 import kingrangE.DCBA.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,23 +24,6 @@ class UserControllerTest {
     @BeforeEach
     void setUp() {
         controller = new UserController(userService, new GenerationAdminService(null, 0));
-    }
-
-    @Test
-    void loginStoresUserInSession() {
-        LoginForm form = new LoginForm();
-        form.setName("tester");
-        form.setPassword("password");
-        User user = new User("tester", "encoded-password");
-        MockHttpSession session = new MockHttpSession();
-        when(userService.login("tester", "password")).thenReturn(user);
-
-        var request = new org.springframework.mock.web.MockHttpServletRequest();
-        request.setSession(session);
-        UserResponse response = controller.login(form, session, request);
-
-        assertThat(response.name()).isEqualTo("tester");
-        assertThat(session.getAttribute("loginUser")).isSameAs(user);
     }
 
     @Test

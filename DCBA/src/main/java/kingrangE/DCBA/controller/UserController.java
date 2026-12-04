@@ -7,8 +7,6 @@ import org.springframework.security.web.csrf.CsrfToken;
 import kingrangE.DCBA.service.UserRequestException;
 import kingrangE.DCBA.domain.User;
 import kingrangE.DCBA.dto.LoginForm;
-import kingrangE.DCBA.dto.SignUpForm;
-import kingrangE.DCBA.dto.api.MessageResponse;
 import kingrangE.DCBA.dto.api.SlackUpdateRequest;
 import kingrangE.DCBA.dto.api.UserResponse;
 import kingrangE.DCBA.exception.UnauthorizedException;
@@ -32,6 +30,10 @@ public class UserController {
 
     private static final String LOGIN_USER = "loginUser";
 
+    // Used only by the isolated database cutover rehearsal to authenticate its imported fixture.
+    @org.springframework.beans.factory.annotation.Value("${dcba.cutover.fixture-password-login:false}")
+    private boolean fixturePasswordLogin;
+
     private final UserService userService;
     private final GenerationAdminService generationAdmin;
 
@@ -42,6 +44,9 @@ public class UserController {
 
     @PostMapping("/auth/login")
     public UserResponse login(@RequestBody LoginForm loginForm, HttpSession session, HttpServletRequest request) {
+        if (!fixturePasswordLogin) {
+            throw new ResponseStatusException(HttpStatus.GONE, "Google 계정으로 로그인해 주세요.");
+        }
         validateCredentials(loginForm.getName(), loginForm.getPassword());
 
         try {
@@ -56,16 +61,8 @@ public class UserController {
     }
 
     @PostMapping("/auth/signup")
-    public ResponseEntity<MessageResponse> signup(@RequestBody SignUpForm signUpForm) {
-        validateCredentials(signUpForm.getName(), signUpForm.getPassword());
-
-        try {
-            userService.signUp(signUpForm.getName().trim(), signUpForm.getPassword());
-            return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(new MessageResponse("회원가입이 완료되었습니다."));
-        } catch (UserRequestException exception) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, exception.getMessage(), exception);
-        }
+    public void signup() {
+        throw new ResponseStatusException(HttpStatus.GONE, "Google 계정으로 가입해 주세요.");
     }
 
     @PostMapping("/auth/logout")

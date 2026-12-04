@@ -64,7 +64,16 @@ export default function GoogleSignIn({ onSuccess }) {
             }
           },
         })
-        identity.renderButton(host, { type: 'standard', text: 'continue_with', theme: 'outline', shape: 'pill', size: 'large', locale: 'ko' })
+        identity.renderButton(host, {
+          type: 'standard',
+          text: 'continue_with',
+          theme: user ? 'outline' : 'filled_blue',
+          shape: 'pill',
+          size: 'large',
+          logo_alignment: 'center',
+          width: String(Math.min(400, Math.floor(host.clientWidth))),
+          locale: 'ko',
+        })
         setStatus('ready')
       } catch (requestError) {
         if (active) {
@@ -75,7 +84,7 @@ export default function GoogleSignIn({ onSuccess }) {
     }
     initialize()
     return () => { active = false; host.replaceChildren() }
-  }, [attempt, googleLogin])
+  }, [attempt, googleLogin, user])
 
   return (
     <div className="google-sign-in">

@@ -100,6 +100,7 @@ def http_test(log_path):
             [
                 "java", "-jar", "DCBA/build/libs/app.jar", f"--server.port={port}",
                 "--management.server.port=0", "--spring.profiles.active=prod,postgres", "--DCBA_ADMIN_USER_ID=7",
+                "--dcba.cutover.fixture-password-login=true",
             ],
             stdout=log, stderr=log,
         )
@@ -121,8 +122,8 @@ def http_test(log_path):
                 assert response.status_code == 200 and response.json()["id"] == 7, response.text
                 token = client.get("/api/auth/csrf").json()
                 headers = {token["headerName"]: token["token"]}
-                duplicate = client.post("/api/auth/signup", headers=headers, json={"name": "owner", "password": "fixture-password"})
-                assert duplicate.status_code == 409, duplicate.text
+                closed_signup = client.post("/api/auth/signup", headers=headers, json={"name": "owner", "password": "fixture-password"})
+                assert closed_signup.status_code == 410, closed_signup.text
 
                 def page(**params):
                     response = client.get("/api/exercises", params=params)
