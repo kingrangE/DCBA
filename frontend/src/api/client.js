@@ -37,7 +37,6 @@ export async function request(path, options = {}, readResponse = (response) => r
 
 export const api = {
   exercise: (id) => request(`/api/exercises/${encodeURIComponent(id)}`),
-  login: (credentials) => request('/api/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
   googleConfig: () => request('/api/auth/google'),
   googleLogin: (credential, link) => request('/api/auth/google', {
     method: 'POST', body: JSON.stringify({ credential, link }),

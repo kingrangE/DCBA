@@ -30,6 +30,10 @@ public class UserController {
 
     private static final String LOGIN_USER = "loginUser";
 
+    // Used only by the isolated database cutover rehearsal to authenticate its imported fixture.
+    @org.springframework.beans.factory.annotation.Value("${dcba.cutover.fixture-password-login:false}")
+    private boolean fixturePasswordLogin;
+
     private final UserService userService;
     private final GenerationAdminService generationAdmin;
 
@@ -40,6 +44,9 @@ public class UserController {
 
     @PostMapping("/auth/login")
     public UserResponse login(@RequestBody LoginForm loginForm, HttpSession session, HttpServletRequest request) {
+        if (!fixturePasswordLogin) {
+            throw new ResponseStatusException(HttpStatus.GONE, "Google 계정으로 로그인해 주세요.");
+        }
         validateCredentials(loginForm.getName(), loginForm.getPassword());
 
         try {

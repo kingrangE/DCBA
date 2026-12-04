@@ -100,6 +100,7 @@ def http_test(log_path):
             [
                 "java", "-jar", "DCBA/build/libs/app.jar", f"--server.port={port}",
                 "--management.server.port=0", "--spring.profiles.active=prod,postgres", "--DCBA_ADMIN_USER_ID=7",
+                "--dcba.cutover.fixture-password-login=true",
             ],
             stdout=log, stderr=log,
         )

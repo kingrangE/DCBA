@@ -115,7 +115,7 @@ cp .env.example .env
 
 ### Google 로그인
 
-Google Cloud Console에서 웹 애플리케이션용 OAuth 클라이언트를 만든 뒤, 승인된 JavaScript 원본에 사용자가 접속할 주소를 등록합니다. 로컬 개발은 실제 포트를 포함한 `http://localhost:5173` 같은 주소를 사용하고 운영은 HTTPS 도메인을 사용합니다. 받은 클라이언트 ID를 `.env`의 `GOOGLE_CLIENT_ID`에 넣고 `dcba-app`을 다시 띄우면 로그인 화면에서 Google 버튼을 사용할 수 있습니다. 서버가 ID 토큰을 검증하는 팝업 방식이며 클라이언트 비밀키와 Gmail 읽기 권한은 필요하지 않습니다. 기존 닉네임 사용자는 먼저 로그인한 뒤 계정 설정에서 Google 계정을 연결하면 저장한 문제를 이어서 볼 수 있습니다. [Google Identity 웹 설정](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)
+Google Cloud Console에서 웹 애플리케이션용 OAuth 클라이언트를 만든 뒤, 승인된 JavaScript 원본에 사용자가 접속할 주소를 등록합니다. 로컬 개발은 실제 포트를 포함한 `http://localhost:5173` 같은 주소를 사용하고 운영은 HTTPS 도메인을 사용합니다. 받은 클라이언트 ID를 `.env`의 `GOOGLE_CLIENT_ID`에 넣고 `dcba-app`을 다시 띄우면 로그인 화면에서 Google 버튼을 사용할 수 있습니다. 서버가 ID 토큰을 검증하는 팝업 방식이며 클라이언트 비밀키와 Gmail 읽기 권한은 필요하지 않습니다. 공개 서비스는 Google 계정으로 가입하고 로그인합니다. [Google Identity 웹 설정](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)
 
 ## 서비스 이미지
 ![](assets/main_image.png)
