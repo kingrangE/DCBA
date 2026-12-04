@@ -42,7 +42,6 @@ export const api = {
   googleLogin: (credential, link) => request('/api/auth/google', {
     method: 'POST', body: JSON.stringify({ credential, link }),
   }),
-  signup: (credentials) => request('/api/auth/signup', { method: 'POST', body: JSON.stringify(credentials) }),
   logout: () => request('/api/auth/logout', { method: 'POST' }),
   me: () => request('/api/auth/me'),
   automaticGenerationPause: () => request('/api/admin/automatic-generation/pause'),

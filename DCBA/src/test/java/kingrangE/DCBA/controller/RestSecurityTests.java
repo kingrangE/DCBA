@@ -44,11 +44,13 @@ class RestSecurityTests {
  @Test void mutationsRequireCsrf() throws Exception {
   for (String path : new String[]{"/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/exercises/1/saved", "/api/exercises/generation-requests"}) mvc.perform(post(path)).andExpect(status().isForbidden());
  }
- @Test void databaseFailureDoesNotLeakDetailsOrBecomeConflict() throws Exception {
+ @Test void nicknameSignupIsClosedEvenWithValidCsrf() throws Exception {
   var session = new MockHttpSession();
-  var token = (CsrfToken) mvc.perform(get("/api/auth/csrf").session(session)).andReturn().getRequest().getAttribute("_csrf");
-  doThrow(new org.springframework.dao.DataIntegrityViolationException("private SQL details")).when(users).signUp("reader", "password");
-  mvc.perform(post("/api/auth/signup").session(session).header(token.getHeaderName(), token.getToken()).contentType("application/json").content("{\"name\":\"reader\",\"password\":\"password\"}")).andExpect(status().isInternalServerError()).andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("private SQL details"))));
+  var token = csrf(session);
+  mvc.perform(post("/api/auth/signup").session(session).header(token.getHeaderName(), token.getToken())
+          .contentType("application/json").content("{\"name\":\"reader\",\"password\":\"password\"}"))
+          .andExpect(status().isGone());
+  verifyNoInteractions(users);
  }
 
  @Test void onlyAdministratorCanReadOrPauseAutomaticGeneration() throws Exception {

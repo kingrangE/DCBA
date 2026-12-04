@@ -8,7 +8,6 @@ import MyPage from './pages/MyPage'
 import { useEffect } from 'react'
 import GuidePage from './pages/GuidePage'
 import LinkedExercisePage from './pages/LinkedExercisePage'
-import SignupPage from './pages/SignupPage'
 import { problemPoolAfterAuth } from './productRoutes'
 
 function ProtectedRoute({ children, admin = false }) {
@@ -31,7 +30,7 @@ function AccountRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
-      <Route path="/signup" element={<GuestRoute><SignupPage /></GuestRoute>} />
+      <Route path="/signup" element={<Navigate to="/login" replace />} />
       <Route path="/dashboard" element={<ProtectedRoute><PoolRoute /></ProtectedRoute>} />
       <Route path="/generation-requests/:requestId" element={<ProtectedRoute><GenerationRequestsPage /></ProtectedRoute>} />
       <Route path="/generation-requests" element={<Navigate to="/dashboard" replace />} />

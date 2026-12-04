@@ -27,7 +27,6 @@ export function AuthProvider({ children }) {
       setUser(account)
       return account
     },
-    signup: api.signup,
     logout: async () => {
       await api.logout()
       setUser(null)

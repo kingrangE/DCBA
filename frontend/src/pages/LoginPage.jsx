@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import AuthShell from '../components/AuthShell'
 import GoogleSignIn from '../components/GoogleSignIn'
 import { useAuth } from '../context/AuthContext'
@@ -9,7 +9,7 @@ export default function LoginPage() {
   const { login } = useAuth()
   const navigate = useNavigate()
   const { state } = useLocation()
-  const [form, setForm] = useState({ name: state?.registeredName ?? '', password: '' })
+  const [form, setForm] = useState({ name: '', password: '' })
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -31,11 +31,10 @@ export default function LoginPage() {
   return (
     <AuthShell
       title="로그인"
-      description={state?.poolSearch ? '로그인하면 선택한 주제의 문제를 바로 볼 수 있어요.' : undefined}
-      footer={<>아직 계정이 없나요? <Link to="/signup" state={state}>회원가입</Link></>}
+      description={state?.poolSearch ? '로그인하면 선택한 주제의 문제를 바로 볼 수 있어요.' : '처음 오셨다면 Google 계정으로 시작하세요.'}
     >
       <GoogleSignIn onSuccess={() => navigate(problemPoolAfterAuth(state), { replace: true })} />
-      {state?.registeredName && <p className="form-status form-status--success" role="status">회원가입이 완료됐어요. 비밀번호를 입력해 로그인하세요.</p>}
+      <p className="field-help">기존 닉네임 계정으로 로그인</p>
       <form className="stack-form" onSubmit={submit}>
         <label>닉네임<input name="name" required readOnly={submitting} autoComplete="username" autoCapitalize="none" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
         <label>비밀번호<input name="password" required readOnly={submitting} type="password" autoComplete="current-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></label>

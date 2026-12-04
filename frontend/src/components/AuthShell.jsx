@@ -1,4 +1,4 @@
-export default function AuthShell({ title, description, children, footer }) {
+export default function AuthShell({ title, description, children }) {
   return (
     <main className="auth-page">
       <section className="auth-panel">
@@ -7,7 +7,6 @@ export default function AuthShell({ title, description, children, footer }) {
           <h1>{title}</h1>
           {description && <p className="muted">{description}</p>}
           {children}
-          <p className="auth-footer">{footer}</p>
         </div>
       </section>
     </main>
