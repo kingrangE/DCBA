@@ -1,6 +1,11 @@
-name: Configure DCBA HTTPS
+name: Configure DCBA HTTPS or Google login
 on:
   workflow_dispatch:
+    inputs:
+      google_client_id:
+        description: Public Google Web client ID (leave empty for HTTPS setup)
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -23,10 +28,17 @@ jobs:
         with:
           aws-region: ${{ env.AWS_REGION }}
           role-to-assume: ${{ vars.DCBA_EC2_ROLE_ARN }}
-      - name: Configure and verify HTTPS
+      - name: Apply and verify configuration
+        env:
+          GOOGLE_CLIENT_ID: ${{ inputs.google_client_id }}
         run: |
-          jq -n --rawfile script scripts/configure-dcba-domain.sh \
-            '{commands: ["bash -s <<\u0027DCBA_DOMAIN_SETUP\u0027\n" + $script + "\nDCBA_DOMAIN_SETUP"]}' > "$RUNNER_TEMP/domain.json"
+          script=scripts/configure-dcba-domain.sh
+          if [[ -n "$GOOGLE_CLIENT_ID" ]]; then
+            [[ "$GOOGLE_CLIENT_ID" =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]] || exit 1
+            script=scripts/configure-dcba-google.sh
+          fi
+          jq -n --rawfile script "$script" --arg client "$GOOGLE_CLIENT_ID" \
+            '{commands: ["bash -s -- " + ($client | @sh) + " <<\u0027DCBA_SETUP\u0027\n" + $script + "\nDCBA_SETUP"]}' > "$RUNNER_TEMP/domain.json"
           command_id=$(aws ssm send-command --document-name AWS-RunShellScript \
             --instance-ids "$INSTANCE_ID" --parameters "file://$RUNNER_TEMP/domain.json" \
             --query 'Command.CommandId' --output text)
@@ -35,7 +47,12 @@ jobs:
               --query Status --output text 2>/dev/null) || status=Pending
             case "$status" in
               Success)
-                curl -fsS 'https://dcba.duskink.com/guides/slow-writes.html' >/dev/null
+                if [[ -n "$GOOGLE_CLIENT_ID" ]]; then
+                  curl -fsS https://dcba.duskink.com/api/auth/google |
+                    jq -e --arg client "$GOOGLE_CLIENT_ID" '.clientId == $client and (.nonce | type == "string")' >/dev/null
+                else
+                  curl -fsS 'https://dcba.duskink.com/guides/slow-writes.html' >/dev/null
+                fi
                 exit 0 ;;
               Pending|InProgress|Delayed) sleep 5 ;;
               *)
