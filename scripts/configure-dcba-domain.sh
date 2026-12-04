@@ -3,7 +3,9 @@ set -eu
 
 domain=dcba.duskink.com
 webroot=/var/www/dcba-acme
-site=/etc/nginx/conf.d/dcba-domain.conf
+# Load after the existing virtual hosts to preserve the default certificate for IP clients.
+site=/etc/nginx/sites-enabled/zz-dcba-domain.conf
+legacy=/etc/nginx/conf.d/dcba-domain.conf
 cert="/etc/letsencrypt/live/$domain"
 exec 9>/opt/dcba/deploy.lock
 flock 9
@@ -16,10 +18,15 @@ curl -fsS http://127.0.0.1:8080/api/auth/csrf >/dev/null
 install -d -m 755 "$webroot/.well-known/acme-challenge"
 work=$(mktemp -d)
 if [[ -e "$site" ]]; then cp "$site" "$work/previous"; fi
+if [[ -e "$legacy" ]]; then
+  mv "$legacy" "$work/legacy"
+  cp "$work/legacy" "$site"
+fi
 committed=false
 cleanup() {
   if [[ "$committed" != true ]]; then
     if [[ -e "$work/previous" ]]; then cp "$work/previous" "$site"; else rm -f "$site"; fi
+    if [[ -e "$work/legacy" ]]; then cp "$work/legacy" "$legacy"; fi
     nginx -t && systemctl reload nginx
   fi
   rm -rf "$work"
@@ -73,6 +80,7 @@ install -m 644 "$work/site" "$site"
 nginx -t
 systemctl reload nginx
 curl -fsS --retry 5 --retry-all-errors --retry-delay 1 --resolve "$domain:443:127.0.0.1" "https://$domain/guides/slow-writes.html" >/dev/null
+curl -fsS --retry 5 --retry-all-errors --retry-delay 1 --connect-to 54.117.6.194:443:127.0.0.1:443 https://54.117.6.194/guides/slow-writes.html >/dev/null
 install -d /etc/letsencrypt/renewal-hooks/deploy
 printf '#!/bin/sh\nnginx -t && systemctl reload nginx\n' > /etc/letsencrypt/renewal-hooks/deploy/dcba-nginx-reload
 chmod 755 /etc/letsencrypt/renewal-hooks/deploy/dcba-nginx-reload
