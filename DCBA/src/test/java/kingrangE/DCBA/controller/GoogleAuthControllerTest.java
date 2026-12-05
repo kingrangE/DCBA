@@ -33,6 +33,7 @@ class GoogleAuthControllerTest {
         assertThat(result.googleEmail()).isEqualTo("user@gmail.com");
         assertThat(session.getAttribute("loginUser")).isSameAs(account);
         assertThat(session.getId()).isNotEqualTo(before);
+        assertThat(session.getMaxInactiveInterval()).isEqualTo(604800);
         assertThat(controller.config(session).getBody().nonce()).isNotEqualTo(nonce);
     }
 
