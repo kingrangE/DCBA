@@ -22,7 +22,8 @@ class RedisQueue:
     REQUEST_STATE_TTL = 604800
     EXPIRY_KEY = "exercise:generation_request_expiry"
 
-    def __init__(self, host="localhost", port=6379, db=0):
+    def __init__(self, host="localhost", port=6379, db=0, *, automatic_default=True):
+        self.automatic_default = automatic_default
         self.redis_client = redis.Redis(host=host, port=port, db=db, decode_responses=True,
                                         socket_connect_timeout=5, socket_timeout=10)
         self.queue_key = "exercise:generation_stream"
@@ -38,13 +39,16 @@ class RedisQueue:
         request = QueuedExerciseRequest(subject=task["subject"], level=task["level"], request_type="automatic")
         payload = {**request.model_dump(mode="json", exclude_none=True), "task_id": str(uuid.uuid4())}
         result = self.redis_client.eval("""
-            if ARGV[2] == '1' and redis.call('EXISTS', KEYS[3]) == 1 then return -1 end
+            if ARGV[2] == '1' then
+                local paused = redis.call('GET', KEYS[3]) or ARGV[3]
+                if paused ~= '0' then return -1 end
+            end
             local depth = redis.call('XLEN', KEYS[1]) + redis.call('LLEN', KEYS[2])
             if ARGV[2] == '1' and depth > 0 then return -1 end
             if depth >= 1000 then return false end
             return redis.call('XADD', KEYS[1], '*', 'payload', ARGV[1])
         """, 3, self.queue_key, self.legacy_key, self.AUTO_GENERATION_PAUSE_KEY,
-            json.dumps(payload), "1" if only_when_idle else "0")
+            json.dumps(payload), "1" if only_when_idle else "0", "0" if self.automatic_default else "1")
         if result == -1:
             return False
         if not result:
@@ -52,7 +56,8 @@ class RedisQueue:
         return True
 
     def is_auto_generation_paused(self) -> bool:
-        return bool(self.redis_client.exists(self.AUTO_GENERATION_PAUSE_KEY))
+        paused = self.redis_client.get(self.AUTO_GENERATION_PAUSE_KEY)
+        return not self.automatic_default if paused is None else paused != "0"
 
     def dequeue(self, timeout=5):
         self.clean_expired()
@@ -197,14 +202,14 @@ class RedisQueue:
 
 class AutomationService:
     def __init__(self):
-        self.auto_generation_enabled = os.getenv("AUTO_GENERATION_ENABLED", "true").lower() == "true"
+        automatic_default = os.getenv("AUTO_GENERATION_ENABLED", "true").lower() == "true"
         self.generation_interval_seconds = int(os.getenv("AUTO_GENERATION_INTERVAL_SECONDS", "60"))
         if self.generation_interval_seconds <= 0:
             raise ValueError("AUTO_GENERATION_INTERVAL_SECONDS must be positive")
         # Redis 관련 정보
         redis_host = os.getenv("REDIS_HOST", "localhost")
         redis_port = int(os.getenv("REDIS_PORT", 6379))
-        self.queue = RedisQueue(host=redis_host, port=redis_port) 
+        self.queue = RedisQueue(host=redis_host, port=redis_port, automatic_default=automatic_default)
 
         self.scheduler = AsyncIOScheduler() # scheduler를 사용하여 계속 돌아가게끔(문제 Pool에 쌓이게끔)
 
@@ -220,9 +225,10 @@ class AutomationService:
 
     def start_producer(self):
         # 아직 안돌아가고 있으면 scheduler에 잡 넣고 시작
-        if self.auto_generation_enabled and not self.scheduler.running:
+        if not self.scheduler.running:
             self.scheduler.add_job(self._produce_job, 'interval', seconds=self.generation_interval_seconds)
-            self.scheduler.add_job(self._publish_guide, "interval", hours=4, max_instances=1, coalesce=True)
+            if self.queue.automatic_default:
+                self.scheduler.add_job(self._publish_guide, "interval", hours=4, max_instances=1, coalesce=True)
             self.scheduler.start()
             print(f"[Start] Automatic generation interval: {self.generation_interval_seconds}s")
 

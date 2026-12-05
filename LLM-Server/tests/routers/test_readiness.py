@@ -15,7 +15,7 @@ def test_readiness_uses_a_query_supported_by_both_database_drivers(mocker):
     cursor.execute.assert_called_once_with("SELECT 1 AS healthy")
 
 
-@pytest.mark.parametrize("condition", ["healthy", "on_demand", "paused", "database", "redis", "stopped", "stale", "warming", "backlog", "generation", "producer", "failed_storage", "pause_storage"])
+@pytest.mark.parametrize("condition", ["healthy", "paused", "database", "redis", "stopped", "stale", "warming", "backlog", "generation", "producer", "failed_storage", "pause_storage"])
 def test_readiness_reports_generation_and_dependency_failures(client, mocker, condition):
     mocker.patch("app.main.database_available", return_value=True)
     size = mocker.patch.object(automation_service.queue, "size", return_value=0)
@@ -25,7 +25,6 @@ def test_readiness_reports_generation_and_dependency_failures(client, mocker, co
     mocker.patch.object(automation_service, "last_success_at", time.time())
     mocker.patch.object(automation_service, "consecutive_failures", 0)
     mocker.patch.object(automation_service, "producer_failed", False)
-    mocker.patch.object(automation_service, "auto_generation_enabled", True)
     mocker.patch.object(automation_service, "generation_interval_seconds", 60)
     consumer = MagicMock()
     consumer.done.return_value = condition == "stopped"
@@ -37,9 +36,6 @@ def test_readiness_reports_generation_and_dependency_failures(client, mocker, co
     elif condition == "stale":
         automation_service.last_success_at = time.time() - 3601
     elif condition == "warming":
-        automation_service.last_success_at = None
-    elif condition == "on_demand":
-        automation_service.auto_generation_enabled = False
         automation_service.last_success_at = None
     elif condition == "paused":
         pause_state.return_value = True
@@ -55,8 +51,8 @@ def test_readiness_reports_generation_and_dependency_failures(client, mocker, co
     elif condition == "pause_storage":
         pause_state.side_effect = RuntimeError("private storage detail")
     response = client.get("/ready")
-    assert response.status_code == (200 if condition in {"healthy", "on_demand", "paused"} else 503)
-    assert response.json()["auto_generation_enabled"] == (condition != "on_demand")
+    assert response.status_code == (200 if condition in {"healthy", "paused"} else 503)
+    assert response.json()["auto_generation_enabled"] == (None if condition == "pause_storage" else condition != "paused")
     assert response.json()["auto_generation_paused"] == (None if condition == "pause_storage" else condition == "paused")
     assert response.json()["auto_generation_interval_seconds"] == 60
     assert "private" not in response.text
@@ -76,6 +72,7 @@ async def test_monitor_refreshes_readiness_without_an_http_request(mocker):
     mocker.patch("app.main.database_available", return_value=True)
     mocker.patch.object(automation_service.queue, "size", return_value=0)
     mocker.patch.object(automation_service.queue, "failed_size", return_value=3)
+    mocker.patch.object(automation_service.queue, "is_auto_generation_paused", return_value=False)
     mocker.patch.object(automation_service, "is_running", True)
     mocker.patch.object(automation_service, "last_success_at", time.time())
     mocker.patch.object(automation_service, "consecutive_failures", 0)

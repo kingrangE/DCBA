@@ -16,14 +16,17 @@ public class GenerationAdminService {
 
     private final StringRedisTemplate redis;
     private final long adminUserId;
+    private final boolean automaticDefault;
     private final Set<Long> additionalAdminIds;
 
     public GenerationAdminService(
             StringRedisTemplate redis,
             @Value("${DCBA_ADMIN_USER_ID:0}") long adminUserId,
-            @Value("${DCBA_ADDITIONAL_ADMIN_USER_IDS:}") String additionalAdminIds) {
+            @Value("${DCBA_ADDITIONAL_ADMIN_USER_IDS:}") String additionalAdminIds,
+            @Value("${AUTO_GENERATION_ENABLED:true}") boolean automaticDefault) {
         this.redis = redis;
         this.adminUserId = adminUserId;
+        this.automaticDefault = automaticDefault;
         this.additionalAdminIds = Arrays.stream(additionalAdminIds.split(","))
                 .map(String::strip)
                 .filter(id -> !id.isEmpty())
@@ -37,10 +40,11 @@ public class GenerationAdminService {
     }
 
     public boolean isPaused() {
-        return Boolean.TRUE.equals(redis.hasKey(PAUSE_KEY));
+        String paused = redis.opsForValue().get(PAUSE_KEY);
+        return paused == null ? !automaticDefault : !paused.equals("0");
     }
 
-    public void pause() {
-        redis.opsForValue().set(PAUSE_KEY, "1");
+    public void setPaused(boolean paused) {
+        redis.opsForValue().set(PAUSE_KEY, paused ? "1" : "0");
     }
 }

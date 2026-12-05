@@ -99,7 +99,7 @@ def summarize_history(rows):
     }
 
 
-def generate(service, request, repository, connection, deduplication, budget, recommend=None):
+def generate(service, request, repository, connection, deduplication, budget, recommend=None, *, start_writing=None):
     from app.services.exercise_service import unique_object
 
     raw_intent = request.learning_intent if request.request_type == "manual" and request.requester_id else None
@@ -211,6 +211,8 @@ def generate(service, request, repository, connection, deduplication, budget, re
                     if existing is not None:
                         return existing
 
+        if start_writing is not None:
+            start_writing()
         content = call("write", service.system_prompt, service.prompt_template.format(
             subject=scope["subject"], level=scope["level"]
         ) + "\n출제안의 단서와 판단을 사용한다. 검수 수정 요청이 있으면 동일 목표를 유지해 수정한다.",

@@ -10,7 +10,7 @@ def test_enqueue_is_bounded_and_gives_each_task_an_identity():
     queue.redis_client.hincrby.return_value = 1
     queue.redis_client.eval.return_value = "1-0"
     queue.enqueue({"subject": "ALGORITHM", "level": "EASY"})
-    payload = json.loads(queue.redis_client.eval.call_args.args[-2])
+    payload = json.loads(queue.redis_client.eval.call_args.args[-3])
     assert payload["subject"] == "ALGORITHM" and payload["task_id"]
     queue.redis_client.eval.return_value = None
     with pytest.raises(RuntimeError, match="full"):
@@ -54,20 +54,20 @@ def test_automatic_generation_does_not_enqueue_while_work_is_pending():
     queue.redis_client.eval.return_value = -1
     accepted = queue.enqueue({"subject": "ALGORITHM", "level": "EASY"}, only_when_idle=True)
     assert accepted is False
-    assert queue.redis_client.eval.call_args.args[-1] == "1"
+    assert queue.redis_client.eval.call_args.args[-2] == "1"
 
 
 def test_pause_key_is_checked_in_the_automatic_enqueue_script():
-    queue = RedisQueue()
+    queue = RedisQueue(automatic_default=False)
     queue.redis_client.eval.return_value = -1
     task = {"subject": "ALGORITHM", "level": "EASY"}
     assert queue.enqueue(task, only_when_idle=True) is False
-    script, key_count, _, _, pause_key, _, automatic = queue.redis_client.eval.call_args.args
+    script, key_count, _, _, pause_key, _, automatic, default_pause = queue.redis_client.eval.call_args.args
     assert key_count == 3 and pause_key == "exercise:auto_generation_paused" and automatic == "1"
-    assert script.index("EXISTS") < script.index("XADD")
+    assert default_pause == "1" and script.index("'GET'") < script.index("XADD")
     queue.redis_client.eval.return_value = "1-0"
     assert queue.enqueue(task) is True
-    assert queue.redis_client.eval.call_args.args[-1] == "0"
+    assert queue.redis_client.eval.call_args.args[-2] == "0"
 
 
 def test_automatic_generation_uses_configured_interval(monkeypatch, mocker):
@@ -82,12 +82,23 @@ def test_automatic_generation_uses_configured_interval(monkeypatch, mocker):
     scheduler.start.assert_called_once()
 
 
-def test_on_demand_mode_does_not_schedule_automatic_generation(mocker):
-    mocker.patch.object(automation_service, "auto_generation_enabled", False)
-    scheduler = mocker.patch.object(automation_service, "scheduler")
-    automation_service.start_producer()
-    scheduler.add_job.assert_not_called()
-    scheduler.start.assert_not_called()
+def test_off_default_still_schedules_producer_to_allow_runtime_enable(monkeypatch, mocker):
+    monkeypatch.setenv("AUTO_GENERATION_ENABLED", "false")
+    service = AutomationService()
+    scheduler = mocker.patch.object(service, "scheduler")
+    scheduler.running = False
+    service.start_producer()
+    scheduler.add_job.assert_called_once_with(service._produce_job, "interval", seconds=service.generation_interval_seconds)
+    scheduler.start.assert_called_once()
+
+
+@pytest.mark.parametrize("default,state,paused", [
+    (True, None, False), (False, None, True), (True, "1", True), (False, "0", False),
+])
+def test_saved_automatic_generation_state_overrides_default(default, state, paused):
+    queue = RedisQueue(automatic_default=default)
+    queue.redis_client.get.return_value = state
+    assert queue.is_auto_generation_paused() is paused
 
 
 @pytest.mark.asyncio

@@ -22,7 +22,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 @WebMvcTest(controllers = {UserController.class, AdminController.class, ReviewController.class, ExerciseController.class},
-        properties = {"DCBA_ADMIN_USER_ID=17", "DCBA_ADDITIONAL_ADMIN_USER_IDS=19"})
+        properties = {"DCBA_ADMIN_USER_ID=17", "DCBA_ADDITIONAL_ADMIN_USER_IDS=19", "AUTO_GENERATION_ENABLED=false"})
 @Import({SecurityConfig.class, GenerationAdminService.class})
 class RestSecurityTests {
  @Autowired MockMvc mvc;
@@ -69,10 +69,13 @@ class RestSecurityTests {
   session.setAttribute("loginUser", account);
   when(users.getUser(19L)).thenReturn(account);
   mvc.perform(get("/api/auth/me").session(session)).andExpect(jsonPath("$.admin").value(true));
+  @SuppressWarnings("unchecked")
+  ValueOperations<String, String> values = mock(ValueOperations.class);
+  when(redis.opsForValue()).thenReturn(values);
   mvc.perform(get("/api/admin/automatic-generation/pause").session(session)).andExpect(status().isOk());
  }
 
- @Test void onlyAdministratorCanReadOrPauseAutomaticGeneration() throws Exception {
+ @Test void onlyAdministratorCanReadOrChangeAutomaticGeneration() throws Exception {
   var path = "/api/admin/automatic-generation/pause";
   var anonymous = new MockHttpSession();
   var anonymousToken = csrf(anonymous);
@@ -98,14 +101,21 @@ class RestSecurityTests {
 
   var adminToken = csrf(admin);
   var key = "exercise:auto_generation_paused";
-  when(redis.hasKey(key)).thenReturn(false, true);
   @SuppressWarnings("unchecked")
   ValueOperations<String, String> values = mock(ValueOperations.class);
   when(redis.opsForValue()).thenReturn(values);
+  mvc.perform(get(path).session(admin)).andExpect(status().isOk()).andExpect(jsonPath("$.paused").value(true));
+  mvc.perform(put(path).session(admin).header(adminToken.getHeaderName(), adminToken.getToken())
+          .contentType("application/json").content("{\"enabled\":true}"))
+          .andExpect(status().isOk()).andExpect(jsonPath("$.paused").value(false));
+  verify(values).set(key, "0");
+  when(values.get(key)).thenReturn("0");
   mvc.perform(get(path).session(admin)).andExpect(status().isOk()).andExpect(jsonPath("$.paused").value(false));
-  mvc.perform(put(path).session(admin).header(adminToken.getHeaderName(), adminToken.getToken()))
+  mvc.perform(put(path).session(admin).header(adminToken.getHeaderName(), adminToken.getToken())
+          .contentType("application/json").content("{\"enabled\":false}"))
           .andExpect(status().isOk()).andExpect(jsonPath("$.paused").value(true));
   verify(values).set(key, "1");
+  when(values.get(key)).thenReturn("1");
   mvc.perform(get(path).session(admin)).andExpect(status().isOk()).andExpect(jsonPath("$.paused").value(true));
  }
 

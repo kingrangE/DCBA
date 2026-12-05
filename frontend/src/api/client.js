@@ -44,7 +44,9 @@ export const api = {
   logout: () => request('/api/auth/logout', { method: 'POST' }),
   me: () => request('/api/auth/me'),
   automaticGenerationPause: () => request('/api/admin/automatic-generation/pause'),
-  pauseAutomaticGeneration: () => request('/api/admin/automatic-generation/pause', { method: 'PUT' }),
+  setAutomaticGeneration: (enabled) => request('/api/admin/automatic-generation/pause', {
+    method: 'PUT', body: JSON.stringify({ enabled }),
+  }),
   exercisePool: ({ before, after }) => {
     const params = new URLSearchParams()
     if (before) params.set('before', String(before))

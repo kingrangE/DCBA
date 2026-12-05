@@ -8,6 +8,7 @@ services:
     ports: !reset []
     environment:
       SERVER_SERVLET_SESSION_COOKIE_SECURE: "true"
+      AUTO_GENERATION_ENABLED: ${AUTO_GENERATION_ENABLED:-false}
   schema-migrate:
     image: &migration-image kingrange/dcba-llm-server:migration-${DCBA_RELEASE:?Set DCBA_RELEASE to a commit SHA}
   search-index:
