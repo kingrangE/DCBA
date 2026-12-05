@@ -1,9 +1,11 @@
 """Generate and edit a practical guide for an existing problem-pool exercise."""
 import argparse
 import json
-import random
 import re
+import time
 from contextlib import closing
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -41,19 +43,27 @@ scenario_key(상황 이름이나 번호 대신 시스템 원인과 판별 기준
 BAD_TERMS = re.compile(r"연결\s*풀|죽은\s*잠금|혁신적인 여정|살펴보도록 하겠습니다")
 
 
-def ask(client, task, data, contract):
+SEOUL = ZoneInfo("Asia/Seoul")
+HOUR_SECONDS = 3600
+
+
+def ask(client, task, data, contract, *, deadline=None):
+    remaining = 60 if deadline is None else deadline - time.time()
+    if remaining <= 0:
+        raise ValueError("가이드 자동 발행 시간이 지났습니다.")
+
     result = client.generate([
         {"role": "system", "content": ROLE + "\n" + task},
         {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
-    ], timeout=60, max_tokens=4096)
+    ], timeout=min(60, remaining), max_tokens=4096)
     return contract.model_validate_json(result)
 
 
-def prepare(client, exercise, archive):
+def prepare(client, exercise, archive, *, deadline=None):
     draft = ask(client, STYLE + "\n문제와 해설의 원리를 설명할 새로운 실무 사례 초고를 작성한다. " + FIELDS,
-                {"pool": exercise, "recent_mechanisms": [r["mechanism"] for r in archive[-24:]]}, Manuscript)
+                {"pool": exercise, "recent_mechanisms": [r["mechanism"] for r in archive[-24:]]}, Manuscript, deadline=deadline)
     edited = ask(client, STYLE + "\n초고를 줄 단위로 퇴고하여 완성 원고를 작성한다. 용어, 시각과 수치, 추론 비약, 번역투를 고친다. " + FIELDS,
-                 {"pool": exercise, "draft": draft.model_dump()}, Manuscript)
+                 {"pool": exercise, "draft": draft.model_dump()}, Manuscript, deadline=deadline)
     if edited.body == draft.body:
         raise ValueError("퇴고에서 본문이 바뀌지 않았습니다.")
     output = "\n".join((edited.title, edited.summary, edited.body))
@@ -64,7 +74,7 @@ def prepare(client, exercise, archive):
     review = ask(client, """독립 기술 데스크로서 발행 여부를 결정한다. 예시 기록의 시간·단위·인과, 다른 설명과 정상화 기준,
 연습에서 독립적으로 판단할 단서가 충분한지, 주어진 풀 문제가 실제로 같은 원리를 연습하는지, 번역투·인위적인 문구와 안전하지 않은 절차를 확인한다.
 어느 기준이라도 실패하면 accepted=false. JSON 필드는 accepted(boolean), reason(간결한 근거).""",
-                 {"pool": exercise, "article": edited.model_dump()}, Decision)
+                 {"pool": exercise, "article": edited.model_dump()}, Decision, deadline=deadline)
     if not review.accepted:
         raise ValueError("퇴고 후 기술 검토 반려: " + review.reason)
     # Compare mechanism, evidence and decision across subjects. Renaming a service or changing a number is the same case.
@@ -72,7 +82,7 @@ def prepare(client, exercise, archive):
         other_cases = archive[start:start + 25]
         novelty = ask(client, """신규 사례와 기발행 목록을 비교한다. 도메인·숫자·ID·표현이 달라도 장애 원인과 확인 과정이 사실상 같으면 중복이다.
 공유하는 기술 용어만으로 중복 처리하지 않는다. JSON 필드는 accepted(중복이 없을 때만 true), reason(비교 근거).""",
-                      {"candidate": edited.model_dump(exclude={"body"}), "published": other_cases}, Decision)
+                      {"candidate": edited.model_dump(exclude={"body"}), "published": other_cases}, Decision, deadline=deadline)
         if not novelty.accepted:
             raise ValueError("기발행 사례와 겹칩니다: " + novelty.reason)
     return edited
@@ -83,20 +93,51 @@ def archive_rows(cursor):
     return cursor.fetchall()
 
 
-def publish(repo, client, exercise_id=None, subject=None):
+def slot_published(cursor, slot):
+    cursor.execute("SELECT exercise_id FROM reviewed_guide WHERE automatic_slot = %s", (slot,))
+    return cursor.fetchone() is not None
+
+
+def publish_hourly(repo, client, *, slot, paused, attempted):
+    local_hour = datetime.fromtimestamp(slot * HOUR_SECONDS, SEOUL).hour
+    day_start = slot - local_hour
+    random_function = "RANDOM()" if repo.postgres else "RAND()"
+    skipped = sorted(attempted)
+    exclude_attempted = "AND e.id NOT IN (" + ", ".join(["%s"] * len(skipped)) + ")" if skipped else ""
     with closing(repo.get_connection()) as connection, connection.cursor() as cursor:
-        if exercise_id:
+        if slot_published(cursor, slot):
+            return False
+        cursor.execute(f"""SELECT e.id FROM exercise e
+                       LEFT JOIN (
+                           SELECT original.subject, COUNT(*) AS issued,
+                                  COUNT(CASE WHEN g.automatic_slot >= %s AND g.automatic_slot <= %s THEN 1 END) AS today
+                           FROM reviewed_guide g JOIN exercise original ON original.id = g.exercise_id
+                           GROUP BY original.subject
+                       ) tally ON tally.subject = e.subject
+                       WHERE NOT EXISTS (SELECT 1 FROM reviewed_guide g WHERE g.exercise_id = e.id)
+                       {exclude_attempted}
+                       ORDER BY COALESCE(tally.today, 0),
+                                ROW_NUMBER() OVER (PARTITION BY e.subject ORDER BY {random_function}),
+                                COALESCE(tally.issued, 0), e.subject
+                       LIMIT 3""", (day_start, slot, *skipped))
+        candidates = cursor.fetchall()
+    for candidate in candidates:
+        if paused() or int(time.time()) // HOUR_SECONDS != slot:
+            return False
+        try:
+            return publish(repo, client, exercise_id=candidate["id"], automatic_slot=slot, paused=paused) is not None
+        except ValueError:
+            attempted.add(candidate["id"])
+            continue
+    raise ValueError("이번 회차에 검수를 통과한 가이드가 없습니다.")
+
+
+def publish(repo, client, exercise_id=None, subject=None, *, automatic_slot=None, paused=None):
+    deadline = None if automatic_slot is None else (automatic_slot + 1) * HOUR_SECONDS
+    with closing(repo.get_connection()) as connection, connection.cursor() as cursor:
+        if exercise_id is not None:
             cursor.execute("SELECT id, subject, question, answer FROM exercise WHERE id = %s", (exercise_id,))
         else:
-            if subject is None:
-                cursor.execute("""SELECT e.subject, COUNT(g.exercise_id) AS issued FROM exercise e LEFT JOIN reviewed_guide g ON e.id = g.exercise_id
-                                  GROUP BY e.subject HAVING COUNT(e.id) > COUNT(g.exercise_id)""")
-                candidates = cursor.fetchall()
-                if not candidates:
-                    raise ValueError("모든 문제의 원고가 준비되었습니다.")
-                # Every sector keeps a chance, even when another sector's remaining drafts keep failing review.
-                chosen = random.choices(candidates, weights=[1 / (1 + row["issued"]) for row in candidates])[0]
-                subject = chosen["subject"]
             random_function = "RANDOM()" if repo.postgres else "RAND()"
             cursor.execute(f"""SELECT e.id, e.subject, e.question, e.answer FROM exercise e
                          WHERE e.subject = %s AND NOT EXISTS (SELECT 1 FROM reviewed_guide g WHERE g.exercise_id = e.id)
@@ -106,21 +147,25 @@ def publish(repo, client, exercise_id=None, subject=None):
             raise ValueError("대상 문제를 찾을 수 없습니다.")
         archive = archive_rows(cursor)
         if any(row["exercise_id"] == exercise["id"] for row in archive):
+            if automatic_slot is not None:
+                raise ValueError("이미 발행된 문제입니다.")
             return exercise["id"]
 
-    edited = prepare(client, exercise, archive)
+    edited = prepare(client, exercise, archive, deadline=deadline)
     # Avoid holding the shared generation lock during external model calls.
     with repo.generation_lock() as connection, connection.cursor() as cursor:
+        if automatic_slot is not None and (time.time() >= deadline or slot_published(cursor, automatic_slot) or paused()):
+            return None
         current = archive_rows(cursor)
-        if any(row["exercise_id"] == exercise["id"] for row in current):
-            return exercise["id"]
         if current != archive:
+            if automatic_slot is None and any(row["exercise_id"] == exercise["id"] for row in current):
+                return exercise["id"]
             raise ValueError("검토 중 발행 목록이 바뀌었습니다. 새 목록으로 다시 검토하세요.")
-        cursor.execute("""INSERT INTO reviewed_guide (exercise_id, scenario_key, mechanism, title, summary, body)
-                          SELECT id, %s, %s, %s, %s, %s FROM exercise WHERE id = %s AND subject = %s
+        cursor.execute("""INSERT INTO reviewed_guide (exercise_id, scenario_key, mechanism, title, summary, body, automatic_slot)
+                          SELECT id, %s, %s, %s, %s, %s, %s FROM exercise WHERE id = %s AND subject = %s
                           AND question = %s AND answer = %s""",
-                       (edited.scenario_key, edited.mechanism, edited.title, edited.summary,
-                        edited.body, exercise["id"], exercise["subject"], exercise["question"], exercise["answer"]))
+                       (edited.scenario_key, edited.mechanism, edited.title, edited.summary, edited.body, automatic_slot,
+                        exercise["id"], exercise["subject"], exercise["question"], exercise["answer"]))
         if cursor.rowcount != 1:
             raise ValueError("검토 중 원본 문제가 변경되었습니다.")
     return exercise["id"]

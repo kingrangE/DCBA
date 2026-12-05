@@ -15,7 +15,7 @@ TABLES = {
     "user": ("id", "name", "password", "slack_id", "created_at", "google_subject", "google_email"),
     "exercise": ("id", "subject", "level", "question", "answer", "created_at"),
     "guide_seed_receipt": ("scenario_key",),
-    "reviewed_guide": ("exercise_id", "scenario_key", "mechanism", "title", "summary", "body"),
+    "reviewed_guide": ("exercise_id", "scenario_key", "mechanism", "title", "summary", "body", "automatic_slot"),
     "selected_exercise": ("id", "user_id", "exercise_id", "custom_answer", "review_again"),
     "banned_exercise": ("id", "user_id", "exercise_id"),
     "generation_task": ("task_id", "exercise_id", "requester_id", "completed_at", "read_at", "completion_type"),
