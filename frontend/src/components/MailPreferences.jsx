@@ -90,12 +90,7 @@ export default function MailPreferences({ user }) {
                 </div>
               </fieldset>
               <fieldset className="mail-section">
-                <legend>받을 요일</legend>
-                <div className="mail-days-heading">
-                  <p className="muted mail-hint">선택한 요일 오전 9시부터 발송해요. (한국 시간)</p>
-                  <button type="button" className="text-button"
-                    onClick={() => change({ counts: days.map(() => 1) })}>매일 선택</button>
-                </div>
+                <legend>받는 일정</legend>
                 <div className="mail-weekdays">
                   {days.map((day, index) => <label key={day}>
                     <input type="checkbox" aria-label={day + '요일'} checked={settings.counts[index] > 0}
@@ -105,7 +100,7 @@ export default function MailPreferences({ user }) {
                   </label>)}
                 </div>
               </fieldset>
-              <p className="muted mail-hint">아직 받지 않은 새 사례가 없으면 그날은 건너뛰어요.</p>
+              <p className="muted mail-hint">한국 시간 오전 9시부터 발송해요. 아직 받지 않은 새 사례가 없으면 그날은 건너뛰어요.</p>
             </>}
 
             <div className="mail-footer">
