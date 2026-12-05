@@ -135,25 +135,27 @@ public class GuideSubscriptions {
             unsubscribe(UUID.fromString(row.token()));
             return;
         }
-        int count = row.prefs().countOn(today);
         LocalDate next = row.prefs().nextOnOrAfter(today.plusDays(1));
-        List<GuideMailer.Guide> guides = count == 0 ? List.of() : named.query("""
+        List<GuideMailer.Guide> guides = row.prefs().receivesOn(today) ? named.query("""
                 select g.exercise_id, g.scenario_key, g.title, g.summary, g.body
                 from reviewed_guide g join exercise e on e.id=g.exercise_id
                 where e.subject in (:subjects)
                   and not exists (select 1 from mail_guide_history h where h.user_id=:user
                                   and (h.exercise_id=g.exercise_id or h.scenario_key=g.scenario_key))
                   and not exists (select 1 from banned_exercise b where b.user_id=:user and b.exercise_id=g.exercise_id)
-                order by %s limit :count
+                order by %s limit 1
                 """.formatted(randomOrder),
-                Map.of("subjects", row.prefs().subjects().stream().map(Enum::name).toList(), "user", userId, "count", count),
-                (r, i) -> new GuideMailer.Guide(r.getLong(1), r.getString(2), r.getString(3), r.getString(4), r.getString(5)));
-        for (var guide : guides) {
+                Map.of("subjects", row.prefs().subjects().stream().map(Enum::name).toList(), "user", userId),
+                (r, i) -> new GuideMailer.Guide(r.getLong(1), r.getString(2), r.getString(3), r.getString(4), r.getString(5))) : List.of();
+        String key = null;
+        String payload = null;
+        if (!guides.isEmpty()) {
+            var guide = guides.getFirst();
             jdbc.update("insert into mail_guide_history(user_id, exercise_id, scenario_key, issue_date) values (?,?,?,?)",
                     userId, guide.id(), guide.scenario(), today);
+            key = UUID.randomUUID().toString();
+            payload = mailer.payload(row.email(), guide, row.token());
         }
-        String key = guides.isEmpty() ? null : UUID.randomUUID().toString();
-        String payload = guides.isEmpty() ? null : mailer.payload(row.email(), guides, row.token());
         jdbc.update("update mail_subscription set last_prepared=?, next_date=?, pending_key=?, pending_payload=?, pending_provider=?, claimed=false where user_id=?",
                 today, next, key, payload, mailer.provider(), userId);
     }
@@ -189,11 +191,18 @@ public class GuideSubscriptions {
             unsubscribe(UUID.fromString(row.token()));
             return;
         }
+        // A previously attempted batch may have reached the provider. Keep its history and retire the multi-guide payload.
+        long reservedGuides = jdbc.queryForObject(
+                "select count(*) from mail_guide_history where user_id=? and issue_date=?", Long.class, userId, today);
+        if (reservedGuides > 1) {
+            clearPending(userId);
+            return;
+        }
         // Resend retries reuse the immutable same-day payload and its 24-hour provider idempotency key.
         try {
             int status = mailer.send(row.key(), row.payload());
             if (status >= 200 && status < 300) {
-                jdbc.update("update mail_subscription set pending_key=null,pending_payload=null where user_id=?", userId);
+                clearPending(userId);
             } else {
                 if (claim != null && status == 429) {
                     jdbc.update("update mail_subscription set claimed=false where user_id=?", userId);
@@ -205,5 +214,9 @@ public class GuideSubscriptions {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    private void clearPending(long userId) {
+        jdbc.update("update mail_subscription set pending_key=null,pending_payload=null where user_id=?", userId);
     }
 }
