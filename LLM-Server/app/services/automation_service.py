@@ -133,7 +133,7 @@ class RedisQueue:
     def reserve_call(self, task_id, kind):
         count = self.redis_client.eval("""
             local count = tonumber(redis.call('HGET', KEYS[1], ARGV[1]) or '0')
-            if ARGV[1] == 'model' and count >= 6 then return -1 end
+            if ARGV[1] == 'model' and count >= 20 then return -1 end
             return redis.call('HINCRBY', KEYS[1], ARGV[1], 1)
         """, 1, self.state_key(task_id), kind)
         if count == -1:
