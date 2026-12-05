@@ -29,6 +29,7 @@ function GuestRoute({ children }) {
 function AccountRoutes() {
   return (
     <Routes>
+      <Route path="/" element={<SessionHome />} />
       <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
       <Route path="/signup" element={<Navigate to="/login" replace />} />
       <Route path="/dashboard" element={<ProtectedRoute><PoolRoute /></ProtectedRoute>} />
@@ -44,7 +45,6 @@ function AccountRoutes() {
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<HomeRedirect />} />
       <Route path="/practice/*" element={<HomeRedirect />} />
       <Route path="/guides/:exerciseId" element={<GuidePage />} />
       <Route path="*" element={<AuthProvider><AccountRoutes /></AuthProvider>} />
@@ -56,6 +56,12 @@ function PoolRoute() {
   const { search } = useLocation()
   const id = new URLSearchParams(search).get('exerciseId')
   return id === null ? <DashboardPage /> : <LinkedExercisePage key={id} id={id} />
+}
+
+function SessionHome() {
+  const { user, loading } = useAuth()
+  if (loading) return <div className="screen-loader">DCBA를 불러오는 중...</div>
+  return user ? <Navigate to="/dashboard" replace /> : <HomeRedirect />
 }
 
 function HomeRedirect() {

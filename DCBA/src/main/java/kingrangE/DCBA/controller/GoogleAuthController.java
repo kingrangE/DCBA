@@ -2,6 +2,7 @@ package kingrangE.DCBA.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import java.time.Duration;
 import java.util.UUID;
 import kingrangE.DCBA.domain.User;
 import kingrangE.DCBA.dto.api.UserResponse;
@@ -65,6 +66,7 @@ public class GoogleAuthController {
             }
             request.changeSessionId();
             session.setAttribute("loginUser", user);
+            session.setMaxInactiveInterval((int) Duration.ofDays(7).toSeconds());
             return UserResponse.from(user, admins.isAdmin(user));
         }
     }

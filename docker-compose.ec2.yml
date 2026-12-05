@@ -6,6 +6,8 @@ services:
   dcba-app:
     image: kingrange/dcba-java-app:${DCBA_RELEASE:?Set DCBA_RELEASE to a commit SHA}
     ports: !reset []
+    environment:
+      SERVER_SERVLET_SESSION_COOKIE_SECURE: "true"
   schema-migrate:
     image: &migration-image kingrange/dcba-llm-server:migration-${DCBA_RELEASE:?Set DCBA_RELEASE to a commit SHA}
   search-index:
