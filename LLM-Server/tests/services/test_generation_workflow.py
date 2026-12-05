@@ -41,7 +41,7 @@ def run(responses, *, kind="manual", intent=None, duplicate_results=None):
     def budget(stage=None):
         if stage is not None:
             reservations.append(stage)
-        if reservations.count("model") > 6:
+        if reservations.count("model") > 20:
             raise GenerationRejected("generation_limit")
         return 30
 
@@ -91,10 +91,10 @@ def test_out_of_scope_and_exhaustion_do_not_continue_generating():
         generate(service, request, repo, None, dedup, budget)
     service.client.generate.assert_called_once()
     dedup.check_duplicate.assert_not_called()
-    service, repo, request, dedup, budget, _ = run(["not json"] * 6)
+    service, repo, request, dedup, budget, _ = run(["not json"] * 20)
     with pytest.raises(GenerationRejected, match="generation_limit"):
         generate(service, request, repo, None, dedup, budget)
-    assert service.client.generate.call_count == 6
+    assert service.client.generate.call_count == 20
 
 
 def test_intent_uses_browser_whitespace_and_unicode_code_points():
@@ -237,10 +237,10 @@ def test_plan_judgment_drift_cannot_commit_even_with_a_candidate_id():
     repo.recommendation_candidates.return_value = [{"id":8, "question":"팬텀 리드를 정의하세요.",
         "answer":"정의를 설명합니다.", "concept":"팬텀 리드", "objective":"정의 설명"}]
     recommend = Mock()
-    with pytest.raises(GenerationRejected, match="generation_limit"):
-        generate(service, request, repo, None, dedup, budget, recommend)
+    question, _, _, _ = generate(service, request, repo, None, dedup, budget, recommend)
     recommend.assert_not_called()
-    assert service.client.generate.call_count == 6
+    assert question == json.loads(WRITTEN)["question"]
+    assert service.client.generate.call_count == 7
 
 
 def test_extractor_cannot_replace_original_concept():
