@@ -22,7 +22,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 @WebMvcTest(controllers = {UserController.class, AdminController.class, ReviewController.class, ExerciseController.class},
-        properties = "DCBA_ADMIN_USER_ID=17")
+        properties = {"DCBA_ADMIN_USER_ID=17", "DCBA_ADDITIONAL_ADMIN_USER_IDS=19"})
 @Import({SecurityConfig.class, GenerationAdminService.class})
 class RestSecurityTests {
  @Autowired MockMvc mvc;
@@ -61,6 +61,15 @@ class RestSecurityTests {
           .contentType("application/json").content("{\"name\":\"reader\",\"password\":\"password\"}"))
           .andExpect(status().isGone());
   verifyNoInteractions(users);
+ }
+
+ @Test void anotherConfiguredAdministratorCanReadAdminPages() throws Exception {
+  var session = new MockHttpSession();
+  var account = new User(19L, "reviewer", "hash", null);
+  session.setAttribute("loginUser", account);
+  when(users.getUser(19L)).thenReturn(account);
+  mvc.perform(get("/api/auth/me").session(session)).andExpect(jsonPath("$.admin").value(true));
+  mvc.perform(get("/api/admin/automatic-generation/pause").session(session)).andExpect(status().isOk());
  }
 
  @Test void onlyAdministratorCanReadOrPauseAutomaticGeneration() throws Exception {

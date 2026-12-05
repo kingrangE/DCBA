@@ -5,6 +5,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.util.Arrays;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 @Service
 public class GenerationAdminService {
 
@@ -12,14 +16,24 @@ public class GenerationAdminService {
 
     private final StringRedisTemplate redis;
     private final long adminUserId;
+    private final Set<Long> additionalAdminIds;
 
-    public GenerationAdminService(StringRedisTemplate redis, @Value("${DCBA_ADMIN_USER_ID:0}") long adminUserId) {
+    public GenerationAdminService(
+            StringRedisTemplate redis,
+            @Value("${DCBA_ADMIN_USER_ID:0}") long adminUserId,
+            @Value("${DCBA_ADDITIONAL_ADMIN_USER_IDS:}") String additionalAdminIds) {
         this.redis = redis;
         this.adminUserId = adminUserId;
+        this.additionalAdminIds = Arrays.stream(additionalAdminIds.split(","))
+                .map(String::strip)
+                .filter(id -> !id.isEmpty())
+                .map(Long::valueOf)
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     public boolean isAdmin(User user) {
-        return adminUserId > 0 && Long.valueOf(adminUserId).equals(user.getId());
+        Long id = user.getId();
+        return id != null && id > 0 && (id == adminUserId || additionalAdminIds.contains(id));
     }
 
     public boolean isPaused() {

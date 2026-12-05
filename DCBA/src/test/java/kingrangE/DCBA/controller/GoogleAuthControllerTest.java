@@ -12,7 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 class GoogleAuthControllerTest {
     private final GoogleIdentityVerifier verifier = mock(GoogleIdentityVerifier.class);
     private final GoogleAccountService accounts = mock(GoogleAccountService.class);
-    private final GoogleAuthController controller = new GoogleAuthController(verifier, accounts, new GenerationAdminService(null, 0));
+    private final GoogleAuthController controller = new GoogleAuthController(verifier, accounts, new GenerationAdminService(null, 0, ""));
 
     @Test void sessionNonceIsConsumedAndSessionIdRotatesAtSignIn() {
         var session = new MockHttpSession();
