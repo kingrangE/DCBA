@@ -90,7 +90,7 @@ class GuideMailer {
         return renderer.render(document);
     }
 
-    String payload(String email, List<Guide> guides, String token) {
+    String payload(String email, Guide guide, String token) {
         StringBuilder text = new StringBuilder("안녕하세요, DCBA입니다.\n\n");
         String settings = base + "/mypage";
         StringBuilder html = new StringBuilder("""
@@ -111,29 +111,27 @@ class GuideMailer {
                         <p style="margin:0;font-size:15px;line-height:1.65;color:#4e5968">안녕하세요, DCBA입니다.</p>
                       </td></tr>
                 """.formatted(escape(base + "/mail/dcba-mark.png")));
-        for (Guide guide : guides) {
-            String link = base + "/dashboard?exerciseId=" + guide.id();
-            String article = base + "/guides/" + guide.id();
-            text.append(guide.title()).append("\n\n").append(guide.summary()).append("\n\n")
-                    .append(guide.body()).append("\n\n웹에서 읽기 ").append(article).append("\n문제 풀에서 이어보기 ").append(link).append("\n\n");
-            html.append("""
-                      <tr><td style="padding:0 22px 24px;color:#333d4b;font-family:Arial,sans-serif;
-                        font-size:16px;line-height:1.7;word-break:keep-all;word-wrap:break-word">
-                        <div style="padding:17px;background-color:#edf4ff;border-radius:12px">
-                          <h2 style="margin:0 0 8px;color:#191f28;font-size:23px;line-height:1.4">%s</h2>
-                          <p style="margin:0;color:#374f6b">%s</p>
-                        </div>
-                    """.formatted(escape(guide.title()), escape(guide.summary())));
-            html.append(renderBody(guide.body()));
-            html.append("""
-                        <p style="margin:23px 0 5px">
-                          <a href="%s" style="display:inline-block;padding:11px 16px;border-radius:10px;
-                            background-color:#175ec6;color:#ffffff;font-weight:bold;text-decoration:none">문제 풀에서 이어보기</a>
-                        </p>
-                        <p style="margin:0"><a href="%s" style="display:inline-block;padding:8px 0;color:#175ec6">웹에서 읽기</a></p>
-                      </td></tr>
-                    """.formatted(escape(link), escape(article)));
-        }
+        String link = base + "/dashboard?exerciseId=" + guide.id();
+        String article = base + "/guides/" + guide.id();
+        text.append(guide.title()).append("\n\n").append(guide.summary()).append("\n\n")
+                .append(guide.body()).append("\n\n웹에서 읽기 ").append(article).append("\n문제 풀에서 이어보기 ").append(link).append("\n\n");
+        html.append("""
+                  <tr><td style="padding:0 22px 24px;color:#333d4b;font-family:Arial,sans-serif;
+                    font-size:16px;line-height:1.7;word-break:keep-all;word-wrap:break-word">
+                    <div style="padding:17px;background-color:#edf4ff;border-radius:12px">
+                      <h2 style="margin:0 0 8px;color:#191f28;font-size:23px;line-height:1.4">%s</h2>
+                      <p style="margin:0;color:#374f6b">%s</p>
+                    </div>
+                """.formatted(escape(guide.title()), escape(guide.summary())));
+        html.append(renderBody(guide.body()));
+        html.append("""
+                    <p style="margin:23px 0 5px">
+                      <a href="%s" style="display:inline-block;padding:11px 16px;border-radius:10px;
+                        background-color:#175ec6;color:#ffffff;font-weight:bold;text-decoration:none">문제 풀에서 이어보기</a>
+                    </p>
+                    <p style="margin:0"><a href="%s" style="display:inline-block;padding:8px 0;color:#175ec6">웹에서 읽기</a></p>
+                  </td></tr>
+                """.formatted(escape(link), escape(article)));
         String unsubscribe = base + "/api/mail/unsubscribe/" + token;
         text.append("다음 편지에서 만나요.\nDCBA 드림\n\n메일 설정 ").append(settings).append("\n메일 수신 해지 ").append(unsubscribe);
         html.append("""
@@ -150,10 +148,8 @@ class GuideMailer {
                 </table>
                 </body></html>
                 """.formatted(escape(settings), escape(unsubscribe)));
-        String title = guides.getFirst().title();
-        String subject = guides.size() == 1 ? title : title + " 외 " + (guides.size() - 1) + "편";
         try {
-            return json.writeValueAsString(Map.of("from", from, "to", List.of(email), "subject", subject,
+            return json.writeValueAsString(Map.of("from", from, "to", List.of(email), "subject", guide.title(),
                     "html", html.toString(), "text", text.toString()));
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("메일 본문을 만들 수 없습니다.", e);

@@ -107,6 +107,35 @@ class GuideSubscriptionsTest {
         assertThat(attemptedKeys).hasSize(2);
     }
 
+    @Test void oldCountsKeepWeekdaysAndReserveOnlyOneEligibleGuide() {
+        service.save(1, new MailPreferences(true, List.of(1, 0, 1, 0, 0, 0, 0), Set.of(Subject.DATABASE)));
+        jdbc.update("update mail_subscription set weekday_counts='3,0,2,0,0,0,0', next_date=?", monday);
+        seed(101, "DATABASE", "lock");
+        seed(102, "DATABASE", "cache");
+        assertThat(service.preferences(1).counts()).containsExactly(1, 0, 1, 0, 0, 0, 0);
+
+        service.reserve(1, monday);
+        assertThat(jdbc.queryForList("select exercise_id from mail_guide_history", Long.class)).hasSize(1);
+        assertThat(jdbc.queryForObject("select next_date from mail_subscription", LocalDate.class))
+                .isEqualTo(monday.plusDays(2));
+    }
+
+    @Test void previouslyReservedMultiGuideMailIsRetiredWithoutReusingItsHistory() {
+        service.save(1, new MailPreferences(true, List.of(1, 0, 1, 0, 0, 0, 0), Set.of(Subject.DATABASE)));
+        jdbc.update("""
+                update mail_subscription set last_prepared=?, next_date=?, pending_key='legacy-key',
+                  pending_payload='legacy-mail', pending_provider='resend', claimed=false
+                """, monday, monday.plusDays(2));
+        jdbc.update("insert into mail_guide_history values (1,101,'lock',?)", monday);
+        jdbc.update("insert into mail_guide_history values (1,102,'cache',?)", monday);
+
+        assertThat(service.due(monday, 0)).containsExactly(1L);
+        service.deliver(1, monday);
+        assertThat(attemptedKeys).isEmpty();
+        assertThat(service.due(monday, 0)).isEmpty();
+        assertThat(jdbc.queryForList("select exercise_id from mail_guide_history", Long.class)).containsExactlyInAnyOrder(101L, 102L);
+    }
+
     @Test void sesOnlyRetriesExplicitThrottleAndKeepsUnknownDeliveryClaimed() {
         var fakeSes = new GuideMailer("", "dcba@example.com", "https://example.com", "ap-northeast-2") {
             @Override int send(String key, String payload) throws java.io.IOException {

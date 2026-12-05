@@ -9,24 +9,8 @@ const sectors = {
 }
 const path = '/api/users/me/mail-preferences'
 
-function CountSelect({ label, count, update, allowZero }) {
-  return (
-    <label className="count-row">
-      {label}
-      <select value={count} onChange={event => update(Number(event.target.value))}>
-        {allowZero && <option value={0}>받지 않음</option>}
-        {Array.from({ length: 10 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}문제</option>)}
-      </select>
-    </label>
-  )
-}
-
 export default function MailPreferences({ user }) {
   const [settings, setSettings] = useState(null)
-  const [mode, setMode] = useState('shared')
-  const [sharedDays, setSharedDays] = useState([])
-  const [sharedCount, setSharedCount] = useState(1)
-  const [customCounts, setCustomCounts] = useState(null)
   const [pending, setPending] = useState(false)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
@@ -36,13 +20,7 @@ export default function MailPreferences({ user }) {
     let active = true
     if (user.googleLinked && user.googleEmail) request(path).then(data => {
       if (!active) return
-      setSettings(data)
-      const scheduledCounts = data.counts.filter(Boolean)
-      const hasDifferentCounts = new Set(scheduledCounts).size > 1
-      setMode(hasDifferentCounts ? 'custom' : 'shared')
-      setSharedDays(data.counts.map(Boolean))
-      setSharedCount(scheduledCounts[0] ?? 1)
-      setCustomCounts(hasDifferentCounts ? data.counts : null)
+      setSettings({ ...data, counts: data.counts.map(count => count > 0 ? 1 : 0) })
       setError('')
     }).catch(() => { if (active) setError('메일 설정을 불러오지 못했어요.') })
     return () => { active = false }
@@ -58,16 +36,12 @@ export default function MailPreferences({ user }) {
     clearFeedback()
   }
 
-  const sharedCounts = sharedDays.map(selected => selected ? sharedCount : 0)
-  const dayCounts = customCounts ?? sharedCounts
-
   async function save(event) {
     event.preventDefault()
     clearFeedback()
-    const { enabled, subjects } = settings
-    const counts = enabled ? (mode === 'shared' ? sharedCounts : dayCounts) : settings.counts
+    const { enabled, subjects, counts } = settings
     if (enabled && (!subjects.length || !counts.some(Boolean))) {
-      setError(!subjects.length ? '받고 싶은 분야를 하나 이상 선택해 주세요.' : '한 문제 이상 받을 요일을 선택해 주세요.')
+      setError(!subjects.length ? '받고 싶은 분야를 하나 이상 선택해 주세요.' : '받을 요일을 하나 이상 선택해 주세요.')
       return
     }
     setPending(true)
@@ -89,7 +63,7 @@ export default function MailPreferences({ user }) {
         <span className="mail-heading-icon" aria-hidden="true" />
         <div>
           <h2 id="mail-title">실무 가이드 메일</h2>
-          <p className="muted">관심 분야의 실무 사례를 원하는 요일에 받아보세요.</p>
+          <p className="muted">선택한 요일마다 관심 분야의 실무 가이드 한 편을 받아보세요.</p>
         </div>
       </header>
 
@@ -116,42 +90,22 @@ export default function MailPreferences({ user }) {
                 </div>
               </fieldset>
               <fieldset className="mail-section">
-                <legend>받는 일정</legend>
-                <p className="muted mail-hint">선택한 요일의 오전 9시부터 발송해요. (한국 시간)</p>
-                <div className="mail-modes">
-                  <label><input type="radio" name="schedule" checked={mode === 'shared'} onChange={() => { setMode('shared'); clearFeedback() }} />같은 분량</label>
-                  <label><input type="radio" name="schedule" checked={mode === 'custom'} onChange={() => { setMode('custom'); clearFeedback() }} />요일마다 다르게</label>
+                <legend>받을 요일</legend>
+                <div className="mail-days-heading">
+                  <p className="muted mail-hint">선택한 요일 오전 9시부터 발송해요. (한국 시간)</p>
+                  <button type="button" className="text-button"
+                    onClick={() => change({ counts: days.map(() => 1) })}>매일 선택</button>
                 </div>
-                {mode === 'shared' && <div className="mail-days">
-                  <div className="mail-days-heading">
-                    <span id="mail-weekday-label">받을 요일</span>
-                    <button type="button" className="text-button" onClick={() => {
-                      setSharedDays(days.map(() => true))
-                      clearFeedback()
-                    }}>매일 선택</button>
-                  </div>
-                  <div className="mail-weekdays" role="group" aria-labelledby="mail-weekday-label">
-                    {days.map((day, index) => <label key={day}>
-                      <input type="checkbox" aria-label={day + '요일'} checked={sharedDays[index] ?? false}
-                        onChange={event => {
-                          setSharedDays(sharedDays.map((selected, i) => i === index ? event.target.checked : selected))
-                          clearFeedback()
-                        }} />
-                      <span>{day}</span>
-                    </label>)}
-                  </div>
-                </div>}
-                <div className="mail-counts">
-                  {mode === 'shared'
-                    ? <CountSelect label="선택한 요일마다" count={sharedCount} update={n => { setSharedCount(n); clearFeedback() }} />
-                    : days.map((day, index) => <CountSelect key={day} label={day + '요일'} count={dayCounts[index]} allowZero
-                        update={n => {
-                          setCustomCounts(dayCounts.map((count, i) => i === index ? n : count))
-                          clearFeedback()
-                        }} />)}
+                <div className="mail-weekdays">
+                  {days.map((day, index) => <label key={day}>
+                    <input type="checkbox" aria-label={day + '요일'} checked={settings.counts[index] > 0}
+                      onChange={event => change({ counts: settings.counts.map((count, i) =>
+                        i === index ? Number(event.target.checked) : count) })} />
+                    <span>{day}</span>
+                  </label>)}
                 </div>
               </fieldset>
-              <p className="muted mail-hint">이미 받은 사례는 다시 보내지 않아요. 새 사례가 부족한 날에는 적게 보낼 수 있어요.</p>
+              <p className="muted mail-hint">아직 받지 않은 새 사례가 없으면 그날은 건너뛰어요.</p>
             </>}
 
             <div className="mail-footer">

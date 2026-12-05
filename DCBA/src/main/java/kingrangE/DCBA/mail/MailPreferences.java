@@ -12,24 +12,25 @@ public record MailPreferences(boolean enabled, List<Integer> counts, Set<Subject
     public MailPreferences {
         if (counts == null || counts.size() != 7 ||
                 counts.stream().anyMatch(n -> n == null || n < 0 || n > 10)) {
-            throw new IllegalArgumentException("월요일부터 일요일까지 받을 문제 수를 각각 0~10개로 골라 주세요.");
+            throw new IllegalArgumentException("받을 요일을 월요일부터 일요일 순서로 보내 주세요.");
         }
         if (subjects == null || subjects.stream().anyMatch(s -> s == null) ||
                 enabled && (subjects.isEmpty() || counts.stream().allMatch(n -> n == 0))) {
             throw new IllegalArgumentException("받고 싶은 분야와 요일을 하나 이상 골라 주세요.");
         }
-        counts = List.copyOf(counts);
+        // Positive counts saved by older versions represent selected days.
+        counts = counts.stream().map(n -> n == 0 ? 0 : 1).toList();
         subjects = Set.copyOf(subjects);
     }
 
-    int countOn(LocalDate day) {
-        return counts.get(day.getDayOfWeek().getValue() - 1);
+    boolean receivesOn(LocalDate day) {
+        return counts.get(day.getDayOfWeek().getValue() - 1) == 1;
     }
 
     LocalDate nextOnOrAfter(LocalDate first) {
         if (!enabled) return null;
         LocalDate day = first;
-        while (countOn(day) == 0) day = day.plusDays(1);
+        while (!receivesOn(day)) day = day.plusDays(1);
         return day;
     }
 }
