@@ -28,7 +28,13 @@ def test_all_subjects_have_an_edited_seed_and_transfer_problem():
     assert len({item["scenario_key"] for item in SEEDS}) == len(SEEDS)
     for item in SEEDS:
         assert item["question"] in item["body"]
-        assert item["answer"] in item["body"]
+        assert item["previous_answer"] in item["body"]
+        assert [line for line in item["answer"].splitlines() if line.startswith("##### ")] == [
+            "##### 선택 근거",
+            "##### 운영 시 주의점",
+            "##### 이 문제를 풀기 위해 알아야 할 개념",
+        ]
+        assert not BAD_TERMS.search(item["answer"])
         assert not BAD_TERMS.search(item["body"])
         assert "https://" in item["body"]
 
