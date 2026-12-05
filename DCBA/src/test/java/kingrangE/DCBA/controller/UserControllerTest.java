@@ -23,7 +23,7 @@ class UserControllerTest {
 
     @BeforeEach
     void setUp() {
-        controller = new UserController(userService, new GenerationAdminService(null, 0));
+        controller = new UserController(userService, new GenerationAdminService(null, 0, ""));
     }
 
     @Test
