@@ -19,8 +19,10 @@ class GuideMailerTest {
 
         assertThat(payload.get("subject").asText()).isEqualTo("저장 지연 <예시> 외 1편");
         assertThat(payload.get("html").asText())
-                .contains("저장 지연 &lt;예시&gt;", "<table", "캐시 갱신")
-                .doesNotContain("tracker.example.test", "<img");
+                .contains("저장 지연 &lt;예시&gt;", "<table", "캐시 갱신",
+                        "https://dcba.example.test/mail/dcba-mark.png", "안녕하세요, DCBA입니다.", "DCBA 드림")
+                .containsOnlyOnce("<img")
+                .doesNotContain("tracker.example.test");
         assertThat(payload.get("html").asText()).contains(
                 "/dashboard?exerciseId=42", "/dashboard?exerciseId=43", "/guides/42", "/guides/43",
                 "/mypage", "/api/mail/unsubscribe/unsubscribe-token");

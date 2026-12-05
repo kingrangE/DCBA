@@ -41,11 +41,11 @@ class GuideMailer {
             .escapeHtml(true).sanitizeUrls(true)
             .attributeProviderFactory(context -> (node, tag, attrs) -> {
                 String style = switch (tag) {
-                    case "h1", "h2", "h3", "h4", "h5", "h6" -> "margin:20px 0 8px;color:#191f28;font-size:19px;line-height:1.4";
+                    case "h1", "h2", "h3", "h4", "h5", "h6" -> "margin:25px 0 9px;color:#191f28;font-size:18px;line-height:1.45";
                     case "p", "ul", "ol" -> "margin:0 0 14px";
                     case "a" -> "color:#175ec6;text-decoration:underline";
                     case "table" -> "width:100%;table-layout:fixed;border-collapse:collapse;margin:16px 0;font-size:14px";
-                    case "th" -> "padding:10px 8px;text-align:left;background:#f2f4f6;border-bottom:1px solid #e5e8eb;word-wrap:break-word";
+                    case "th" -> "padding:10px 8px;text-align:left;background:#edf4ff;border-bottom:1px solid #dbe8fa;color:#194f91;word-wrap:break-word";
                     case "td" -> "padding:10px 8px;text-align:left;border-bottom:1px solid #e5e8eb;word-wrap:break-word";
                     case "code" -> "background:#f2f4f6;word-wrap:break-word";
                     case "pre" -> "margin:0 0 14px;padding:12px;background:#f2f4f6;white-space:pre-wrap;word-wrap:break-word";
@@ -91,50 +91,64 @@ class GuideMailer {
     }
 
     String payload(String email, List<Guide> guides, String token) {
-        StringBuilder text = new StringBuilder();
+        StringBuilder text = new StringBuilder("안녕하세요, DCBA입니다.\n\n");
         String settings = base + "/mypage";
         StringBuilder html = new StringBuilder("""
                 <!doctype html><html lang="ko"><head><meta charset="utf-8">
-                <meta name="viewport" content="width=device-width,initial-scale=1"><title>실무 가이드 메일 · DCBA</title></head>
-                <body style="margin:0;background:#f2f4f6">
-                <div style="max-width:640px;margin:auto;padding:20px 12px;font:16px/1.75 Arial,sans-serif;color:#333d4b;word-break:keep-all;word-wrap:break-word">
-                <header style="padding:16px 16px 20px">
-                  <p style="margin:0 0 8px;font-size:18px;font-weight:bold;color:#191f28">
-                    <span aria-hidden="true" style="display:inline-block;vertical-align:middle;margin:0 7px 3px 0;width:10px;height:10px;border:5px solid #3182f6;border-radius:5px 10px 10px 5px;transform:rotate(-8deg)"></span>DCBA
-                  </p>
-                  <h1 style="margin:0;color:#191f28;font-size:26px;line-height:1.35">실무 가이드 메일</h1>
-                </header>
-                """);
+                <meta name="viewport" content="width=device-width,initial-scale=1">
+                <meta name="color-scheme" content="light only">
+                <title>실무 가이드 메일 · DCBA</title></head>
+                <body style="margin:0;background-color:#f2f4f6">
+                <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" bgcolor="#f2f4f6">
+                  <tr><td align="center" style="padding:24px 12px">
+                    <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" bgcolor="#ffffff"
+                      style="max-width:600px;border:1px solid #e5e8eb;border-top:4px solid #3182f6;border-radius:16px">
+                      <tr><td style="padding:25px 22px 21px;color:#333d4b;font-family:Arial,sans-serif">
+                        <p style="margin:0 0 19px;font-size:17px;font-weight:bold;line-height:1.4;color:#191f28">
+                          <img src="%s" width="23" height="23" alt="" style="vertical-align:middle;margin-right:7px">DCBA
+                        </p>
+                        <h1 style="margin:0 0 6px;color:#191f28;font-size:27px;line-height:1.3">실무 가이드</h1>
+                        <p style="margin:0;font-size:15px;line-height:1.65;color:#4e5968">안녕하세요, DCBA입니다.</p>
+                      </td></tr>
+                """.formatted(escape(base + "/mail/dcba-mark.png")));
         for (Guide guide : guides) {
             String link = base + "/dashboard?exerciseId=" + guide.id();
             String article = base + "/guides/" + guide.id();
             text.append(guide.title()).append("\n\n").append(guide.summary()).append("\n\n")
                     .append(guide.body()).append("\n\n웹에서 읽기 ").append(article).append("\n문제 풀에서 이어보기 ").append(link).append("\n\n");
             html.append("""
-                    <article style="margin:0 0 16px;background:#ffffff;border:1px solid #e5e8eb;border-radius:16px">
-                      <header style="padding:22px 20px;background:#edf4ff;border-radius:15px 15px 0 0">
-                        <h2 style="margin:0 0 8px;color:#191f28;font-size:23px;line-height:1.4">%s</h2>
-                        <p style="margin:0">%s</p>
-                      </header>
-                      <div style="padding:20px">
+                      <tr><td style="padding:0 22px 24px;color:#333d4b;font-family:Arial,sans-serif;
+                        font-size:16px;line-height:1.7;word-break:keep-all;word-wrap:break-word">
+                        <div style="padding:17px;background-color:#edf4ff;border-radius:12px">
+                          <h2 style="margin:0 0 8px;color:#191f28;font-size:23px;line-height:1.4">%s</h2>
+                          <p style="margin:0;color:#374f6b">%s</p>
+                        </div>
                     """.formatted(escape(guide.title()), escape(guide.summary())));
             html.append(renderBody(guide.body()));
             html.append("""
-                        <p style="margin:24px 0 10px">
-                          <a href="%s" style="display:inline-block;padding:10px 16px;border-radius:10px;background:#175ec6;color:#ffffff;font-weight:bold;text-decoration:none">문제 풀에서 이어보기</a>
+                        <p style="margin:23px 0 5px">
+                          <a href="%s" style="display:inline-block;padding:11px 16px;border-radius:10px;
+                            background-color:#175ec6;color:#ffffff;font-weight:bold;text-decoration:none">문제 풀에서 이어보기</a>
                         </p>
-                        <p style="margin:0"><a href="%s" style="color:#175ec6">웹에서 읽기</a></p>
-                      </div>
-                    </article>
+                        <p style="margin:0"><a href="%s" style="display:inline-block;padding:8px 0;color:#175ec6">웹에서 읽기</a></p>
+                      </td></tr>
                     """.formatted(escape(link), escape(article)));
         }
         String unsubscribe = base + "/api/mail/unsubscribe/" + token;
-        text.append("메일 설정 ").append(settings).append("\n메일 수신 해지 ").append(unsubscribe);
+        text.append("다음 편지에서 만나요.\nDCBA 드림\n\n메일 설정 ").append(settings).append("\n메일 수신 해지 ").append(unsubscribe);
         html.append("""
-                <footer style="padding:8px 16px 16px;font-size:14px;color:#4e5968">
-                  <p style="margin:0"><a href="%s" style="color:#4e5968">메일 설정</a> · <a href="%s" style="color:#4e5968">메일 수신 해지</a></p>
-                </footer>
-                </div></body></html>
+                      <tr><td style="padding:20px 22px;border-top:1px solid #e5e8eb;font-family:Arial,sans-serif;
+                        color:#333d4b;font-size:15px;line-height:1.7">
+                        <p style="margin:0">다음 편지에서 만나요.<br><strong>DCBA 드림</strong></p>
+                      </td></tr>
+                      <tr><td style="padding:12px 22px;border-top:1px solid #e5e8eb;font-family:Arial,sans-serif;font-size:14px;line-height:1.65">
+                        <a href="%s" style="display:inline-block;padding:5px 0;color:#4e5968">메일 설정</a>
+                        &nbsp;·&nbsp;<a href="%s" style="display:inline-block;padding:5px 0;color:#4e5968">메일 수신 해지</a>
+                      </td></tr>
+                    </table>
+                  </td></tr>
+                </table>
+                </body></html>
                 """.formatted(escape(settings), escape(unsubscribe)));
         String title = guides.getFirst().title();
         String subject = guides.size() == 1 ? title : title + " 외 " + (guides.size() - 1) + "편";
