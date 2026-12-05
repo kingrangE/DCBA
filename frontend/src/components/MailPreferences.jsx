@@ -101,7 +101,7 @@ export default function MailPreferences({ user }) {
         </div>
         : <form onSubmit={save}>
           <fieldset disabled={pending} className="mail-fields" aria-label="메일 수신 설정">
-            <label className="mail-consent">
+            <label className="settings-switch">
               <span><strong>메일 받기</strong><small className="muted">{user.googleEmail}</small></span>
               <input type="checkbox" role="switch" aria-label="메일 받기" checked={settings.enabled} onChange={event => change({ enabled: event.target.checked })} />
             </label>

@@ -177,9 +177,9 @@ PostgreSQL 검색 최적화, 운영 전환과 복구 절차는 [PostgreSQL 전�
 
 웹 API가 응답하면 EC2 배포 스크립트가 `search-index` 작업을 백그라운드에서 시작합니다. 작업이 끝날 때까지 검색은 기존 본문 조건으로 동작하며, 완료되면 앱을 재시작하지 않아도 인덱스 검색이 활성화됩니다. 같은 Compose 설정에서 `docker compose ps -a search-index`와 `docker compose logs search-index`로 작업 상태를 확인할 수 있습니다. 실패하면 원인을 확인한 뒤 `docker compose up -d --force-recreate search-index`로 다시 실행할 수 있습니다.
 
-EC2에는 SSM Agent와 역할, Git, curl, Docker Engine과 Compose 2.24.4 이상이 필요합니다. `/opt/dcba/.env`를 서버에 만들고 파일 권한을 `0600`으로 설정합니다. `MARIADB_PASSWORD`와 `MARIADB_ROOT_PASSWORD`에는 서로 다른 임의 값을 사용합니다. 문제 생성을 쓸 때는 `COMPOSE_PROFILES=llm`과 NVIDIA 환경 변수도 서버에 설정합니다. EC2에서 정기 생성을 사용하려면 `AUTO_GENERATION_ENABLED=true`와 생성 간격(초)인 `AUTO_GENERATION_INTERVAL_SECONDS`를 설정합니다. 워커의 내부 `/ready`에서 적용된 값을 확인할 수 있습니다.
+EC2에는 SSM Agent와 역할, Git, curl, Docker Engine과 Compose 2.24.4 이상이 필요합니다. `/opt/dcba/.env`를 서버에 만들고 파일 권한을 `0600`으로 설정합니다. `MARIADB_PASSWORD`와 `MARIADB_ROOT_PASSWORD`에는 서로 다른 임의 값을 사용합니다. 문제 생성을 쓸 때는 `COMPOSE_PROFILES=llm`과 NVIDIA 환경 변수도 서버에 설정합니다. `AUTO_GENERATION_ENABLED`는 정기 문제 생성의 기본값을 정합니다. EC2의 기본값은 꺼짐이며, 생성 간격은 `AUTO_GENERATION_INTERVAL_SECONDS`에 초 단위로 설정합니다.
 
-관리자로 지정할 기존 계정의 숫자 ID를 `DCBA_ADMIN_USER_ID`에 설정하면 해당 계정에 관리자 메뉴가 표시됩니다. 추가 관리자 ID는 `DCBA_ADDITIONAL_ADMIN_USER_IDS`에 쉼표로 구분해 지정합니다. 관리자 화면에서 자동 생성을 중단하면 Redis에 상태가 저장되므로 워커를 재시작해도 중단 상태가 유지됩니다. 수동 생성과 이미 큐에 들어간 작업은 계속 처리됩니다. 워커의 내부 `/ready`에서 환경 설정은 `auto_generation_enabled`, 관리자 중단 여부는 `auto_generation_paused`로 확인합니다.
+관리자로 지정할 기존 계정의 숫자 ID를 `DCBA_ADMIN_USER_ID`에 설정하면 해당 계정에 관리자 메뉴가 표시됩니다. 추가 관리자 ID는 `DCBA_ADDITIONAL_ADMIN_USER_IDS`에 쉼표로 구분해 지정합니다. 관리자 화면의 자동 문제 생성 스위치는 기본값보다 우선하며 Redis에 저장됩니다. 수동 요청과 이미 큐에 들어간 작업은 계속 처리됩니다. 워커 내부 `/ready`의 `auto_generation_enabled`와 `auto_generation_paused`에서 적용 상태를 확인할 수 있습니다.
 
 관리자 화면의 문제 풀에서 개별 문제를 삭제할 수 있습니다. 삭제한 문제는 모든 사용자의 저장·차단 목록에서도 제거됩니다. 중복 검사 인덱스는 중복 검사가 활성화된 워커가 다음에 생성 작업을 처리할 때 정리됩니다.
 

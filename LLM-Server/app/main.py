@@ -64,14 +64,14 @@ async def readiness():
     last_success = automation_service.last_success_at
     success_window = max(3600, automation_service.generation_interval_seconds * 2)
     recent_success = last_success is not None and time.time() - last_success < success_window
-    available_for_requests = recent_success or not automation_service.auto_generation_enabled or paused is True
+    available_for_requests = recent_success or paused is True
     ready = (consumer_running and available_for_requests and redis_available and database is True
              and depth <= 20 and automation_service.consecutive_failures == 0
              and (paused is True or not automation_service.producer_failed))
     GENERATION_READY.set(int(ready))
     return JSONResponse(status_code=200 if ready else 503, content={
         "status": "ready" if ready else "degraded",
-        "auto_generation_enabled": automation_service.auto_generation_enabled,
+        "auto_generation_enabled": not paused if isinstance(paused, bool) else None,
         "auto_generation_paused": paused if isinstance(paused, bool) else None,
         "auto_generation_interval_seconds": automation_service.generation_interval_seconds,
         "consumer_running": consumer_running,

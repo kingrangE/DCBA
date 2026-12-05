@@ -147,6 +147,60 @@ def test_private_input_and_missing_search_stop_before_provider_calls(mocker, mon
     repo.save_exercise.assert_not_called()
 
 
+@pytest.mark.parametrize("outcome", ["recommended", "generated", "writing_times_out"])
+def test_slow_lookup_has_no_global_deadline_and_writing_gets_its_own(mocker, outcome):
+    from app.models.exercise import Exercise
+
+    now = 0
+    mocker.patch("app.services.exercise_service.time.monotonic", side_effect=lambda: now)
+    choice = json.dumps({"plan_matches_intent": True, "exercise_id": 7 if outcome == "recommended" else None})
+    service, repo, request, dedup, _, _ = run([CONFIRMED, PLAN, choice, WRITTEN, PASS], intent=INTENT)
+    responses = iter([CONFIRMED, PLAN, choice, WRITTEN, PASS])
+    service.deduplication_enabled = True
+
+    def model_call(*, timeout, **_):
+        nonlocal now
+        assert timeout == 30
+        response = next(responses)
+        if response == WRITTEN and outcome == "writing_times_out":
+            now += 181
+        return response
+
+    service.client.generate.side_effect = model_call
+    repo.find_task.return_value = None
+    lock = mocker.MagicMock()
+    lock.__enter__.return_value = None
+    repo.generation_lock.return_value = lock
+    existing = Exercise(id=7, subject="DATABASE", level="HARD", question="반복 조회를 비교하세요.", answer="격리 수준을 확인합니다.")
+    repo.save_recommendation.return_value = existing
+    repo.save_exercise.return_value = existing
+    repo.recommendation_candidates.return_value = [{
+        **existing.model_dump(), "concept": "팬텀 리드", "objective": GOAL,
+    }]
+
+    def search_candidates(*_):
+        nonlocal now
+        now += 181
+        return [7]
+
+    dedup.candidate_ids.side_effect = search_candidates
+    mocker.patch("app.repositories.exercise_repository.exercise_repository", repo)
+    mocker.patch("app.services.deduplication_service.deduplication_service", dedup)
+    if outcome == "writing_times_out":
+        with pytest.raises(GenerationRejected, match="time_limit"):
+            service.run_queued("request", request, Mock())
+        repo.save_exercise.assert_not_called()
+        return
+
+    assert service.run_queued("request", request, Mock()) == existing
+    if outcome == "recommended":
+        repo.save_recommendation.assert_called_once()
+        repo.save_exercise.assert_not_called()
+    else:
+        repo.save_recommendation.assert_not_called()
+        repo.save_exercise.assert_called_once()
+
+
 @pytest.mark.parametrize("decision,recommend_result", [(7, "existing"), (7, None), (None, None), (9, None)])
 def test_only_confirmed_current_candidate_skips_writing(decision, recommend_result):
     from app.models.exercise import Exercise

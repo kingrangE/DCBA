@@ -54,10 +54,19 @@ class ExerciseService:
 
     def run_queued(self, task_id, request, reserve_call):
         from app.repositories.exercise_repository import exercise_repository
-        deadline = time.monotonic() + 180
+        lookup_first = request.request_type == "manual" and request.requester_id and request.learning_intent
+        deadline = None
+
+        def start_writing():
+            nonlocal deadline
+            if deadline is None:
+                deadline = time.monotonic() + 180
+
+        if not lookup_first:
+            start_writing()
 
         def budget(kind=None):
-            remaining = deadline - time.monotonic()
+            remaining = 30 if deadline is None else deadline - time.monotonic()
             if remaining <= 0 or (kind == "embedding" and remaining < 30):
                 raise GenerationRejected("time_limit")
             if kind is not None:
@@ -88,7 +97,8 @@ class ExerciseService:
                 return exercise_repository.save_recommendation(
                     task_id, request.requester_id, exercise_id, request.subject.value, request.level.value, connection)
 
-            result = generate(self, request, exercise_repository, connection, deduplication, budget, recommend)
+            result = generate(self, request, exercise_repository, connection, deduplication, budget, recommend,
+                              start_writing=start_writing)
             if isinstance(result, Exercise):
                 return result
             question, answer, embedding, history = result

@@ -106,6 +106,7 @@ services:
       - MARIADB_PASSWORD=${MARIADB_PASSWORD:-dcba_password}
       - MARIADB_DATABASE=${MARIADB_DATABASE:-dcba}
       - REDIS_HOST=redis
+      - AUTO_GENERATION_ENABLED=${AUTO_GENERATION_ENABLED:-true}
       - REDIS_PORT=6379
     depends_on:
       schema-migrate:

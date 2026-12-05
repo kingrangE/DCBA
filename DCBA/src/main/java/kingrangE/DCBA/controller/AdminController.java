@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -38,11 +39,18 @@ public class AdminController {
     }
 
     @PutMapping("/automatic-generation/pause")
-    public Map<String, Boolean> pause(HttpSession session) {
+    public Map<String, Boolean> setAutomaticGeneration(
+            @RequestBody(required = false) AutomaticGenerationSetting setting, HttpSession session) {
         requireAdmin(session);
-        generationAdmin.pause();
-        return Map.of("paused", true);
+        if (setting != null && setting.enabled() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "자동 문제 생성 여부를 선택해 주세요.");
+        }
+        boolean paused = setting == null || !setting.enabled();
+        generationAdmin.setPaused(paused);
+        return Map.of("paused", paused);
     }
+
+    public record AutomaticGenerationSetting(Boolean enabled) {}
 
     @GetMapping("/exercises")
     public PageResponse<ExerciseResponse> exercises(
