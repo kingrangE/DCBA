@@ -46,6 +46,14 @@ class RestSecurityTests {
  @Test void mutationsRequireCsrf() throws Exception {
   for (String path : new String[]{"/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/exercises/1/saved", "/api/exercises/generation-requests"}) mvc.perform(post(path)).andExpect(status().isForbidden());
  }
+ @Test void retiredSlackSettingsReturnNotFoundWithValidCsrf() throws Exception {
+  var session = new MockHttpSession();
+  var token = csrf(session);
+  mvc.perform(patch("/api/users/me/slack").session(session).header(token.getHeaderName(), token.getToken())
+          .contentType("application/json").content("{}"))
+          .andExpect(status().isNotFound());
+  verifyNoInteractions(users);
+ }
  @Test void nicknameSignupIsClosedEvenWithValidCsrf() throws Exception {
   var session = new MockHttpSession();
   var token = csrf(session);

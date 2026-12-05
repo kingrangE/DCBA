@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @Slf4j
 @RestControllerAdvice
@@ -41,6 +42,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(EntityNotFoundException.class)
     ResponseEntity<ApiError> handleMissingResource(EntityNotFoundException exception) {
         return error(HttpStatus.NOT_FOUND, "요청한 사용자 또는 문제를 찾을 수 없습니다.");
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    ResponseEntity<ApiError> handleUnknownPath() {
+        return error(HttpStatus.NOT_FOUND, "요청한 주소를 찾을 수 없습니다.");
     }
 
     @ExceptionHandler(Exception.class)
