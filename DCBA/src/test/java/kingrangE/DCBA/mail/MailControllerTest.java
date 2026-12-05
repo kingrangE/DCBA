@@ -40,7 +40,7 @@ class MailControllerTest {
         var path = "/api/users/me/mail-preferences";
         mvc.perform(get(path)).andExpect(status().isUnauthorized());
         var session = new MockHttpSession();
-        session.setAttribute("loginUser", new User(7L, "reader", "hash", null, null));
+        session.setAttribute("loginUser", new User(7L, "reader", "hash", null));
         when(subscriptions.preferences(7L)).thenReturn(MailPreferences.OFF);
         mvc.perform(get(path + "?userId=99").session(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.enabled").value(false)).andExpect(jsonPath("$.counts.length()").value(7));

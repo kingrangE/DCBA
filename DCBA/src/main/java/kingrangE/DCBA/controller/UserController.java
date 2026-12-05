@@ -7,7 +7,6 @@ import org.springframework.security.web.csrf.CsrfToken;
 import kingrangE.DCBA.service.UserRequestException;
 import kingrangE.DCBA.domain.User;
 import kingrangE.DCBA.dto.LoginForm;
-import kingrangE.DCBA.dto.api.SlackUpdateRequest;
 import kingrangE.DCBA.dto.api.UserResponse;
 import kingrangE.DCBA.exception.UnauthorizedException;
 import kingrangE.DCBA.service.GenerationAdminService;
@@ -16,7 +15,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -75,20 +73,6 @@ public class UserController {
     public UserResponse currentUser(HttpSession session) {
         User sessionUser = requireUser(session);
         return userResponse(userService.getUser(sessionUser.getId()));
-    }
-
-    @PatchMapping("/users/me/slack")
-    public UserResponse updateSlackId(@RequestBody SlackUpdateRequest request, HttpSession session) {
-        User sessionUser = requireUser(session);
-        String slackId = request.slackId() == null ? "" : request.slackId().trim();
-        if (slackId.isEmpty()) {
-            throw new IllegalArgumentException("Slack ID를 입력해 주세요.");
-        }
-
-        userService.updateSlackId(sessionUser.getId(), slackId);
-        User updatedUser = userService.getUser(sessionUser.getId());
-        session.setAttribute(LOGIN_USER, updatedUser);
-        return userResponse(updatedUser);
     }
 
     private UserResponse userResponse(User user) {

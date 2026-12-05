@@ -64,7 +64,7 @@ class RestSecurityTests {
           .andExpect(status().isUnauthorized());
 
   var regular = new MockHttpSession();
-  regular.setAttribute("loginUser", new User(18L, "reader", "hash", null, null));
+  regular.setAttribute("loginUser", new User(18L, "reader", "hash", null));
   var regularToken = csrf(regular);
   mvc.perform(get(path).session(regular)).andExpect(status().isForbidden());
   mvc.perform(put(path).session(regular).header(regularToken.getHeaderName(), regularToken.getToken()))
@@ -72,7 +72,7 @@ class RestSecurityTests {
   verifyNoInteractions(redis);
 
   var admin = new MockHttpSession();
-  var adminUser = new User(17L, "operator", "hash", null, null);
+  var adminUser = new User(17L, "operator", "hash", null);
   admin.setAttribute("loginUser", adminUser);
   when(users.getUser(17L)).thenReturn(adminUser);
   mvc.perform(get("/api/auth/me").session(admin)).andExpect(jsonPath("$.admin").value(true));
@@ -106,14 +106,14 @@ class RestSecurityTests {
           .andExpect(status().isUnauthorized());
 
   var regular = new MockHttpSession();
-  regular.setAttribute("loginUser", new User(18L, "reader", "hash", null, null));
+  regular.setAttribute("loginUser", new User(18L, "reader", "hash", null));
   var regularToken = csrf(regular);
   mvc.perform(get(path).session(regular)).andExpect(status().isForbidden());
   mvc.perform(delete(path + "/45").session(regular).header(regularToken.getHeaderName(), regularToken.getToken()))
           .andExpect(status().isForbidden());
 
   var admin = new MockHttpSession();
-  admin.setAttribute("loginUser", new User(17L, "operator", "hash", null, null));
+  admin.setAttribute("loginUser", new User(17L, "operator", "hash", null));
   mvc.perform(delete(path + "/45").session(admin)).andExpect(status().isForbidden());
   verifyNoInteractions(exercises);
 
@@ -130,7 +130,7 @@ class RestSecurityTests {
   var path = "/api/exercises";
   mvc.perform(get(path).param("q", "교착")).andExpect(status().isUnauthorized());
   var session = new MockHttpSession();
-  session.setAttribute("loginUser", new User(18L, "reader", "hash", null, null));
+  session.setAttribute("loginUser", new User(18L, "reader", "hash", null));
   mvc.perform(get(path).session(session).param("q", "a".repeat(101)))
           .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("검색어는 100자 이하로 입력해 주세요."));
   mvc.perform(get(path).session(session).param("view", "banned").param("q", " 교착 "))
@@ -150,7 +150,7 @@ class RestSecurityTests {
  @Test void trimsSearchKeywordsLikeTheBrowserWithoutChangingTheirInterior() throws Exception {
   var path = "/api/exercises";
   var session = new MockHttpSession();
-  session.setAttribute("loginUser", new User(18L, "reader", "hash", null, null));
+  session.setAttribute("loginUser", new User(18L, "reader", "hash", null));
   var empty = new SliceImpl<kingrangE.DCBA.domain.Exercise>(java.util.List.of());
   when(exercises.getExercises(eq(18L), isNull(), isNull(), any(), isNull(), isNull())).thenReturn(empty);
   when(exercises.getBannedExercises(18L, null, null, null, null)).thenReturn(empty);
@@ -177,7 +177,7 @@ class RestSecurityTests {
   var feedback = "/api/exercises/42/review-feedback";
   mvc.perform(get(sample)).andExpect(status().isUnauthorized()).andExpect(header().string("Cache-Control", "no-store"));
   var session = new MockHttpSession();
-  session.setAttribute("loginUser", new User(18L, "reader", "hash", null, null));
+  session.setAttribute("loginUser", new User(18L, "reader", "hash", null));
   var token = csrf(session);
   when(reviews.sample(18L, "random", null, null)).thenReturn(new ReviewService.Sample(java.util.List.of()));
   mvc.perform(get(sample).session(session)).andExpect(status().isOk())

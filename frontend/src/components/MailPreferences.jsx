@@ -9,9 +9,22 @@ const sectors = {
 }
 const path = '/api/users/me/mail-preferences'
 
+function CountSelect({ label, count, update, allowZero }) {
+  return (
+    <label className="count-row">
+      {label}
+      <select value={count} onChange={event => update(Number(event.target.value))}>
+        {allowZero && <option value={0}>받지 않음</option>}
+        {Array.from({ length: 10 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}문제</option>)}
+      </select>
+    </label>
+  )
+}
+
 export default function MailPreferences({ user }) {
   const [settings, setSettings] = useState(null)
   const [mode, setMode] = useState('daily')
+  const [dailyCount, setDailyCount] = useState(1)
   const [pending, setPending] = useState(false)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
@@ -19,66 +32,104 @@ export default function MailPreferences({ user }) {
 
   useEffect(() => {
     let active = true
-    if (user.googleLinked) request(path).then(data => {
+    if (user.googleLinked && user.googleEmail) request(path).then(data => {
       if (!active) return
       setSettings(data)
       setMode(new Set(data.counts).size === 1 ? 'daily' : 'weekly')
+      setDailyCount(data.counts.find(Boolean) || 1)
       setError('')
     }).catch(() => { if (active) setError('메일 설정을 불러오지 못했어요.') })
     return () => { active = false }
-  }, [user.googleLinked, attempt])
+  }, [user.googleLinked, user.googleEmail, attempt])
+
+  function clearFeedback() {
+    setStatus('')
+    setError('')
+  }
 
   function change(values) {
     setSettings(current => ({ ...current, ...values }))
-    setStatus('')
-    setError('')
+    clearFeedback()
   }
 
   async function save(event) {
     event.preventDefault()
-    if (settings.enabled && (!settings.subjects.length || !settings.counts.some(Boolean))) {
-      setError('받을 분야와 한 문제 이상 받을 요일을 선택해 주세요.')
+    clearFeedback()
+    const { enabled, subjects } = settings
+    const counts = enabled && mode === 'daily' ? Array(7).fill(dailyCount) : settings.counts
+    if (enabled && (!subjects.length || !counts.some(Boolean))) {
+      setError(!subjects.length ? '받고 싶은 분야를 하나 이상 선택해 주세요.' : '한 문제 이상 받을 요일을 선택해 주세요.')
       return
     }
     setPending(true)
-    setError('')
-    setStatus('')
     try {
-      const { enabled, counts, subjects } = settings
-      const saved = await request(path, { method: 'PUT', body: JSON.stringify({ enabled, counts, subjects }) })
-      setSettings(saved ?? settings)
-      setStatus(enabled ? '메일 수신 설정을 저장했어요.' : '메일 수신을 중지했어요.')
+      const next = { enabled, counts, subjects }
+      const saved = await request(path, { method: 'PUT', body: JSON.stringify(next) })
+      setSettings(saved ?? next)
+      setStatus(enabled ? '메일 설정을 저장했어요.' : '메일 수신을 중지했어요.')
     } catch (err) {
       setError(err.status ? err.message : '저장 여부를 확인할 수 없어요. 연결을 확인해 주세요.')
-    } finally { setPending(false) }
+    } finally {
+      setPending(false)
+    }
   }
 
-  function countSelect(label, count, update) {
-    return <label key={label} className="count-row">{label}<select value={count} onChange={e => update(Number(e.target.value))}>
-      {Array.from({ length: 11 }, (_, i) => <option key={i} value={i}>{i ? i + '문제' : '받지 않음'}</option>)}
-    </select></label>
-  }
+  return (
+    <section className="profile-card mail-settings" aria-labelledby="mail-title">
+      <header className="mail-heading">
+        <span className="mail-heading-icon" aria-hidden="true" />
+        <div>
+          <h2 id="mail-title">실무 가이드 메일</h2>
+          <p className="muted">관심 분야의 실무 사례를 원하는 요일에 받아보세요.</p>
+        </div>
+      </header>
 
-  return <section className="profile-card mail-settings"><h2>실무 가이드 메일</h2>
-    {!user.googleLinked ? <><p>Google 계정을 연결하면 관심 분야와 받을 요일을 선택할 수 있어요.</p><GoogleSignIn /></>
-      : !user.googleEmail ? <p>메일은 Google에서 소유권을 확인한 Gmail 또는 Google Workspace 주소로 받을 수 있어요.</p>
-      : !settings ? <>{error ? <><p role="alert">{error}</p><button type="button" className="text-button" onClick={() => setAttempt(attempt + 1)}>다시 불러오기</button></> : <p role="status">설정을 불러오는 중…</p>}</>
-      : <form onSubmit={save}><fieldset disabled={pending} className="mail-fields">
-        <label className="mail-consent"><input type="checkbox" checked={settings.enabled} onChange={e => change({ enabled: e.target.checked })} />실무 가이드 메일 수신에 동의합니다</label>
-        <p className="muted">{user.googleEmail} · 한국 시간 오전 9시부터 발송해요.</p>
-        <fieldset><legend>받고 싶은 분야</legend><div className="subject-choices">{Object.entries(sectors).map(([value, label]) =>
-          <label key={value}><input type="checkbox" checked={settings.subjects.includes(value)} onChange={e => change({ subjects: e.target.checked ? [...settings.subjects, value] : settings.subjects.filter(item => item !== value) })} />{label}</label>
-        )}</div></fieldset>
-        <fieldset><legend>받는 일정</legend><div className="subject-choices">
-          <label><input type="radio" name="schedule" checked={mode === 'daily'} onChange={() => { setMode('daily'); change({ counts: Array(7).fill(settings.counts.find(Boolean) || 1) }) }} />매일 같은 분량</label>
-          <label><input type="radio" name="schedule" checked={mode === 'weekly'} onChange={() => setMode('weekly')} />요일별로 설정</label></div>
-          {mode === 'daily' ? countSelect('하루에', settings.counts[0], n => change({ counts: Array(7).fill(n) })) :
-            days.map((day, index) => countSelect(day + '요일', settings.counts[index], n => change({ counts: settings.counts.map((v, i) => i === index ? n : v) })))}
-        </fieldset>
-        <p className="muted">선택한 분야에서 처음 받는 사례를 골라요. 새 사례가 부족한 날에는 설정한 수보다 적게 받을 수 있어요.</p>
-        {error && <p role="alert" className="form-status form-status--error">{error}</p>}
-        {status && <p role="status" className="form-status form-status--success">{status}</p>}
-        <button className="button button--primary" disabled={pending}>{pending ? '저장 중…' : '메일 설정 저장'}</button>
-      </fieldset></form>}
-  </section>
+      {!user.googleLinked ? <div className="mail-message"><p>Google 계정을 연결하면 메일을 받을 수 있어요.</p><GoogleSignIn /></div>
+        : !user.googleEmail ? <p className="mail-message">Google이 소유권을 확인한 Gmail 또는 Google Workspace 주소로 받을 수 있어요.</p>
+        : !settings ? <div className="mail-message">
+          {error ? <><p role="alert">{error}</p><button type="button" className="button button--secondary" onClick={() => { clearFeedback(); setAttempt(attempt + 1) }}>다시 불러오기</button></>
+            : <p role="status">설정을 불러오는 중…</p>}
+        </div>
+        : <form onSubmit={save}>
+          <fieldset disabled={pending} className="mail-fields" aria-label="메일 수신 설정">
+            <label className="mail-consent">
+              <span><strong>메일 받기</strong><small className="muted">{user.googleEmail}</small></span>
+              <input type="checkbox" role="switch" aria-label="메일 받기" checked={settings.enabled} onChange={event => change({ enabled: event.target.checked })} />
+            </label>
+
+            {settings.enabled && <>
+              <fieldset className="mail-section">
+                <legend>관심 분야</legend>
+                <div className="mail-choices">
+                  {Object.entries(sectors).map(([value, label]) =>
+                    <label key={value}><input type="checkbox" checked={settings.subjects.includes(value)}
+                      onChange={event => change({ subjects: event.target.checked ? [...settings.subjects, value] : settings.subjects.filter(item => item !== value) })} />{label}</label>)}
+                </div>
+              </fieldset>
+              <fieldset className="mail-section">
+                <legend>받는 일정</legend>
+                <p className="muted mail-hint">선택한 요일의 오전 9시부터 발송해요. (한국 시간)</p>
+                <div className="mail-choices mail-modes">
+                  <label><input type="radio" name="schedule" checked={mode === 'daily'} onChange={() => { setMode('daily'); clearFeedback() }} />매일 같은 분량</label>
+                  <label><input type="radio" name="schedule" checked={mode === 'weekly'} onChange={() => { setMode('weekly'); clearFeedback() }} />요일마다 다르게</label>
+                </div>
+                <div className="mail-counts">
+                  {mode === 'daily'
+                    ? <CountSelect label="하루에" count={dailyCount} update={n => { setDailyCount(n); clearFeedback() }} />
+                    : days.map((day, index) => <CountSelect key={day} label={day + '요일'} count={settings.counts[index]} allowZero
+                        update={n => change({ counts: settings.counts.map((count, i) => i === index ? n : count) })} />)}
+                </div>
+              </fieldset>
+              <p className="muted mail-hint">이미 받은 사례는 다시 보내지 않아요. 새 사례가 부족한 날에는 적게 보낼 수 있어요.</p>
+            </>}
+
+            <div className="mail-footer">
+              {error && <p role="alert" className="form-status form-status--error">{error}</p>}
+              {status && <p role="status" className="form-status form-status--success">{status}</p>}
+              <button className="button button--primary" type="submit">{pending ? '저장 중…' : '메일 설정 저장'}</button>
+            </div>
+          </fieldset>
+        </form>}
+    </section>
+  )
 }

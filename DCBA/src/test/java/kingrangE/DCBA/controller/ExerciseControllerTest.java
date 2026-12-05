@@ -53,7 +53,7 @@ class ExerciseControllerTest {
     @Test
     void generationRequestEnqueuesTaskAndReturnsAcceptedResponse() {
         MockHttpSession session = new MockHttpSession();
-        session.setAttribute("loginUser", new User(15L, "tester", "password", null, null));
+        session.setAttribute("loginUser", new User(15L, "tester", "password", null));
         when(queueService.enqueue(Subject.OPERATING_SYSTEM, Level.MEDIUM, 15L, null))
                 .thenReturn(new ExerciseGenerationQueueService.Accepted("request-id", 2L));
 
@@ -71,7 +71,7 @@ class ExerciseControllerTest {
     @Test
     void trimsLearningIntentAndRejectsMoreThanTwoHundredCodePoints() {
         MockHttpSession session = new MockHttpSession();
-        session.setAttribute("loginUser", new User(15L, "tester", "password", null, null));
+        session.setAttribute("loginUser", new User(15L, "tester", "password", null));
         String boundary = "🚀".repeat(200);
         when(queueService.enqueue(Subject.DATABASE, Level.HARD, 15L, boundary))
                 .thenReturn(new ExerciseGenerationQueueService.Accepted("request-id", 1L));
@@ -88,7 +88,7 @@ class ExerciseControllerTest {
     @Test
     void acceptsDefaultPortExpressionsInLearningIntent() {
         var session = new MockHttpSession();
-        session.setAttribute("loginUser", new User(15L, "tester", "password", null, null));
+        session.setAttribute("loginUser", new User(15L, "tester", "password", null));
         for (String port : new String[]{"PostgreSQL 5432", "Redis 6379", "MariaDB 3306",
                 "PostgreSQL-5432", "Redis_6379", "MariaDB · 3306"}) {
             for (String intent : new String[]{port, port + " 기본 포트 확인 방법을 공부합니다."}) {
@@ -105,7 +105,7 @@ class ExerciseControllerTest {
     @Test
     void rejectsIdentifyingInputBeforeEnqueueing() {
         var session = new MockHttpSession();
-        session.setAttribute("loginUser", new User(15L, "tester", "password", null, null));
+        session.setAttribute("loginUser", new User(15L, "tester", "password", null));
         for (String intent : new String[]{"qa · ７", "개인 @ example . invalid", "계정 ID: acme-west",
                 "dummy-12345", "격리 수준과 관련해 dummy-12345 예시", "ＤＵＭＭＹ — １２３４５",
                 "PostgreSQL 5432 기본 포트와 dummy-12345", "Redis_6379 기본 포트와 개인 @ example . invalid",

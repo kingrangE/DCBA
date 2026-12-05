@@ -45,7 +45,7 @@ class GuideSubscriptionsTest {
         jdbc.execute("create table exercise(id bigint primary key, subject varchar)");
         jdbc.execute("create table reviewed_guide(exercise_id bigint primary key, scenario_key varchar, title varchar, summary varchar, body varchar)");
         jdbc.execute("create table banned_exercise(user_id bigint, exercise_id bigint)");
-        user = new User(1L, "reader", "hash", null, null);
+        user = new User(1L, "reader", "hash", null);
         user.connectGoogle("subject", "reader@example.com");
         em = mock(EntityManager.class);
         when(em.find(User.class, 1L, LockModeType.PESSIMISTIC_WRITE)).thenReturn(user);
@@ -90,7 +90,7 @@ class GuideSubscriptionsTest {
         service.deliver(1, monday);
         assertThat(attemptedKeys).hasSize(2);
         assertThat(attemptedKeys.get(1)).isEqualTo(attemptedKeys.getFirst());
-        assertThat(attemptedBodies.get(1)).isEqualTo(attemptedBodies.getFirst()).contains("/dashboard?exerciseId=101", "/guides/101", "&lt;script&gt;", "<h2>근거</h2>", "<table");
+        assertThat(attemptedBodies.get(1)).isEqualTo(attemptedBodies.getFirst()).contains("/dashboard?exerciseId=101", "/guides/101", "&lt;script&gt;", ">근거</h2>", "<table");
         assertThat(service.due(monday, 0)).isEmpty();
         // A republished version of the same incident must not be resent.
         jdbc.update("delete from reviewed_guide where exercise_id=101");

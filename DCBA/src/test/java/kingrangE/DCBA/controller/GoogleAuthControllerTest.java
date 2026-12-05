@@ -26,7 +26,7 @@ class GoogleAuthControllerTest {
         assertThat(controller.config(session).getBody().nonce()).isEqualTo(nonce);
         var identity = new GoogleIdentityVerifier.Identity("google-id", "user@gmail.com", "reader");
         when(verifier.verify("credential", nonce)).thenReturn(identity);
-        var account = new User(3L, "reader", "!", null, null);
+        var account = new User(3L, "reader", "!", null);
         account.connectGoogle(identity.subject(), identity.email());
         when(accounts.signIn(identity, null)).thenReturn(account);
         var result = controller.login(new GoogleAuthController.Credential("credential", false), session, request);
@@ -39,7 +39,7 @@ class GoogleAuthControllerTest {
 
     @Test void signedInSessionCannotBeLinkedByAGuestLoginSubmission() {
         var session = new MockHttpSession();
-        session.setAttribute("loginUser", new User(2L, "existing", "hash", null, null));
+        session.setAttribute("loginUser", new User(2L, "existing", "hash", null));
         when(verifier.clientId()).thenReturn("client-id");
         String nonce = controller.config(session).getBody().nonce();
         when(verifier.verify("credential", nonce)).thenReturn(new GoogleIdentityVerifier.Identity("google-id", null, "reader"));

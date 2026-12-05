@@ -64,10 +64,6 @@ export const api = {
   reviewFeedback: (id, answer) => request(`/api/exercises/${id}/review-feedback`, {
     method: 'POST', body: JSON.stringify({ answer }),
   }),
-  updateSlack: (slackId) => request('/api/users/me/slack', {
-    method: 'PATCH',
-    body: JSON.stringify({ slackId }),
-  }),
   options: () => request('/api/exercises/options', {}, async (response) => ({
     ...await response.json(),
     generationEnabled: response.headers.get('X-DCBA-Generation-Enabled') !== 'false',
