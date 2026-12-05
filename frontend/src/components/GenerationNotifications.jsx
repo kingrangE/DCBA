@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { completionMessage } from './generationMessages'
@@ -7,6 +7,7 @@ import { completionMessage } from './generationMessages'
 const notificationTime = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })
 
 export default function GenerationNotifications() {
+  const navigate = useNavigate()
   const id = useId()
   const panel = useRef(null)
   const heading = useRef(null)
@@ -51,19 +52,37 @@ export default function GenerationNotifications() {
   }
 
   const markRead = async (requestId, button) => {
-    if (pending !== null) return
-    setPending(requestId)
+    if (button && pending !== null) return
+    if (button) setPending(requestId)
     setReadError(false)
     try {
-      await api.markGenerationRead(requestId)
-      if (document.activeElement === button) button.previousElementSibling?.focus()
+      await api.markGenerationRead(requestId, button ? undefined : AbortSignal.timeout(4000))
+      if (button && document.activeElement === button) button.previousElementSibling?.focus()
       setAttempt((value) => value + 1)
     } catch (failure) {
       if (failure.status === 401) expireSession()
       else setReadError(true)
     } finally {
-      setPending(null)
+      if (button) setPending(null)
     }
+  }
+
+  const openExercise = async (event, item, destination) => {
+    if (event.defaultPrevented) return
+    if (event.button !== 0 || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) {
+      if (!item.readAt) void markRead(item.requestId)
+      return
+    }
+    if (!item.readAt) {
+      event.preventDefault()
+      const link = event.currentTarget
+      await markRead(item.requestId)
+      if (!link.isConnected) return
+      panel.current?.hidePopover()
+      navigate(destination)
+      return
+    }
+    panel.current?.hidePopover()
   }
 
   return <>
@@ -93,19 +112,22 @@ export default function GenerationNotifications() {
       {!result && !loadError && <p className="muted" role="status">알림을 불러오는 중이에요.</p>}
       {result?.items.length === 0 && <p className="muted">완료된 생성 요청이 없어요.</p>}
       {result?.items.length > 0 && <ul>
-        {result.items.map((item) => <li key={item.requestId}>
-          <p className="notification-meta">
-            {!item.readAt && <strong>새 알림</strong>}
-            <time dateTime={item.completedAt}>{notificationTime.format(new Date(item.completedAt))}</time>
-          </p>
-          <p>{completionMessage(item.completionType)}</p>
-          <div className="card-actions">
-            <Link className="button button--secondary" to={`/generation-requests/${item.requestId}`}
-              onClick={() => panel.current?.hidePopover()}>문제 풀기</Link>
-            {!item.readAt && <button className="text-button" type="button" aria-disabled={pending !== null}
-              onClick={(event) => markRead(item.requestId, event.currentTarget)}>읽음으로 표시</button>}
-          </div>
-        </li>)}
+        {result.items.map((item) => {
+          const destination = `/generation-requests/${item.requestId}`
+          return <li key={item.requestId}>
+            <p className="notification-meta">
+              {!item.readAt && <strong>새 알림</strong>}
+              <time dateTime={item.completedAt}>{notificationTime.format(new Date(item.completedAt))}</time>
+            </p>
+            <p>{completionMessage(item.completionType)}</p>
+            <div className="card-actions">
+              <Link className="button button--secondary" to={destination}
+                onClick={(event) => openExercise(event, item, destination)}>문제 풀기</Link>
+              {!item.readAt && <button className="text-button" type="button" aria-disabled={pending !== null}
+                onClick={(event) => markRead(item.requestId, event.currentTarget)}>읽음으로 표시</button>}
+            </div>
+          </li>
+        })}
       </ul>}
       {result && (page > 0 || result.hasNext) && <div className="card-actions">
         <button className="button button--secondary" type="button" disabled={pending !== null || page === 0} onClick={() => move(page - 1, true)}>이전</button>

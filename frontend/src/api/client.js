@@ -13,7 +13,7 @@ export async function request(path, options = {}, readResponse = (response) => r
 
   const method = (options.method || 'GET').toUpperCase()
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
-    const csrfResponse = await fetch('/api/auth/csrf', { credentials: 'include' })
+    const csrfResponse = await fetch('/api/auth/csrf', { credentials: 'include', signal: options.signal })
     if (!csrfResponse.ok) throw new ApiError('요청 인증 정보를 가져오지 못했습니다.', csrfResponse.status)
     const csrf = await csrfResponse.json()
     headers[csrf.headerName] = csrf.token
@@ -89,6 +89,6 @@ export const api = {
   }),
   generationStatus: (id) => request(`/api/exercises/generation-requests/${encodeURIComponent(id)}`),
   generationNotifications: (page) => request(`/api/exercises/generation-requests/notifications?page=${page}`),
-  markGenerationRead: (id) => request(`/api/exercises/generation-requests/${encodeURIComponent(id)}/read`, { method: 'PUT' }),
+  markGenerationRead: (id, signal) => request(`/api/exercises/generation-requests/${encodeURIComponent(id)}/read`, { method: 'PUT', signal }),
   generatedExercise: (id) => request(`/api/exercises/generation-requests/${encodeURIComponent(id)}/exercise`),
 }
