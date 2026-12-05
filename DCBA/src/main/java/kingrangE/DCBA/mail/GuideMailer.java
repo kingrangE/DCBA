@@ -102,7 +102,7 @@ class GuideMailer {
                 <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" bgcolor="#f2f4f6">
                   <tr><td align="center" style="padding:24px 12px">
                     <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" bgcolor="#ffffff"
-                      style="max-width:600px;border:1px solid #e5e8eb;border-top:4px solid #3182f6;border-radius:16px">
+                      style="max-width:720px;border:1px solid #e5e8eb;border-top:4px solid #3182f6;border-radius:16px">
                       <tr><td style="padding:25px 22px 21px;color:#333d4b;font-family:Arial,sans-serif">
                         <p style="margin:0 0 19px;font-size:17px;font-weight:bold;line-height:1.4;color:#191f28">
                           <img src="%s" width="23" height="23" alt="" style="vertical-align:middle;margin-right:7px">DCBA
