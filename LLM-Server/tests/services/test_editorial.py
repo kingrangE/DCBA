@@ -58,6 +58,15 @@ def test_only_revised_and_reviewed_guides_pass():
     with pytest.raises(ValueError, match="용어"):
         prepare(writer([draft, {**revised, "body": revised["body"] + "죽은 잠금"}]), {}, [])
 
+
+def test_unchanged_first_rewrite_gets_another_edit_before_review():
+    revised = article()
+    draft = {**revised, "body": revised["body"] + " 다음에는 더 알아보도록 하겠습니다."}
+    client = writer([draft, draft, revised, {"accepted": True, "reason": "근거와 실습이 일치한다."}])
+    assert prepare(client, {}, []).body == revised["body"]
+    assert [call.kwargs["timeout"] for call in client.generate.call_args_list] == [90, 60, 60, 60]
+    assert "첫 퇴고에서 본문이 그대로 반환됐다" in client.generate.call_args_list[2].args[0][0]["content"]
+
 @pytest.fixture
 def editorial_database():
     with sqlite3.connect(":memory:") as db:

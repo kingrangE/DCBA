@@ -1,6 +1,7 @@
 """Generate and edit a practical guide for an existing problem-pool exercise."""
 import argparse
 import json
+import logging
 import re
 import time
 from contextlib import closing
@@ -8,7 +9,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from app.models.exercise import Subject
 from app.repositories.exercise_repository import ExerciseRepository
@@ -43,29 +44,36 @@ scenario_key(상황 이름이나 번호 대신 시스템 원인과 판별 기준
 BAD_TERMS = re.compile(r"연결\s*풀|죽은\s*잠금|혁신적인 여정|살펴보도록 하겠습니다")
 
 
+logger = logging.getLogger(__name__)
 SEOUL = ZoneInfo("Asia/Seoul")
 HOUR_SECONDS = 3600
 
 
-def ask(client, task, data, contract, *, deadline=None):
-    remaining = 60 if deadline is None else deadline - time.time()
+def ask(client, task, data, contract, *, deadline=None, timeout=60):
+    remaining = timeout if deadline is None else deadline - time.time()
     if remaining <= 0:
         raise ValueError("가이드 자동 발행 시간이 지났습니다.")
 
     result = client.generate([
         {"role": "system", "content": ROLE + "\n" + task},
         {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
-    ], timeout=min(60, remaining), max_tokens=4096)
+    ], timeout=min(timeout, remaining), max_tokens=4096)
     return contract.model_validate_json(result)
 
 
 def prepare(client, exercise, archive, *, deadline=None):
     draft = ask(client, STYLE + "\n문제와 해설의 원리를 설명할 새로운 실무 사례 초고를 작성한다. " + FIELDS,
-                {"pool": exercise, "recent_mechanisms": [r["mechanism"] for r in archive[-24:]]}, Manuscript, deadline=deadline)
+                {"pool": exercise, "recent_mechanisms": [r["mechanism"] for r in archive[-24:]]}, Manuscript, deadline=deadline, timeout=90)
+    edit_source = {"pool": exercise, "draft": draft.model_dump()}
     edited = ask(client, STYLE + "\n초고를 줄 단위로 퇴고하여 완성 원고를 작성한다. 용어, 시각과 수치, 추론 비약, 번역투를 고친다. " + FIELDS,
-                 {"pool": exercise, "draft": draft.model_dump()}, Manuscript, deadline=deadline)
+                 edit_source, Manuscript, deadline=deadline)
     if edited.body == draft.body:
-        raise ValueError("퇴고에서 본문이 바뀌지 않았습니다.")
+        edited = ask(client, STYLE + "\n첫 퇴고에서 본문이 그대로 반환됐다. 본문에서 관측한 증거와 판단이 "
+                     "어떻게 이어지는지 더 명확하게 고치고, 겹치거나 어색한 문장을 다듬어라. "
+                     "원본 문제의 사실과 예시 수치는 보존한다. 제목이나 요약만 바꾸지 말고, 수정한 전체 원고를 반환한다. " + FIELDS,
+                     edit_source, Manuscript, deadline=deadline)
+        if edited.body == draft.body:
+            raise ValueError("퇴고에서 본문이 바뀌지 않았습니다.")
     output = "\n".join((edited.title, edited.summary, edited.body))
     if BAD_TERMS.search(output) or "## " not in edited.body or re.search(r"https?://|<[^>]+>", output):
         raise ValueError("원고에 용어·형식 또는 확인되지 않은 링크가 남았습니다.")
@@ -126,9 +134,10 @@ def publish_hourly(repo, client, *, slot, paused, attempted):
             return False
         try:
             return publish(repo, client, exercise_id=candidate["id"], automatic_slot=slot, paused=paused) is not None
-        except ValueError:
+        except ValueError as error:
             attempted.add(candidate["id"])
-            continue
+            reason = "invalid_model_output" if isinstance(error, ValidationError) else str(error).split(":", 1)[0]
+            logger.info("Guide candidate rejected: exercise_id=%s reason=%s", candidate["id"], reason)
     raise ValueError("이번 회차에 검수를 통과한 가이드가 없습니다.")
 
 
