@@ -5,6 +5,7 @@ import asyncio
 import random
 import uuid
 import time
+from datetime import datetime, timezone
 from prometheus_client import Counter, Histogram
 from openai import APIStatusError
 
@@ -222,23 +223,33 @@ class AutomationService:
         self.quarantined_tasks = -1
         
         self.subject_map = SUBJECT_LABELS
+        self.guide_slot = None
+        self.rejected_guide_ids = set()
 
     def start_producer(self):
         # 아직 안돌아가고 있으면 scheduler에 잡 넣고 시작
         if not self.scheduler.running:
             self.scheduler.add_job(self._produce_job, 'interval', seconds=self.generation_interval_seconds)
-            if self.queue.automatic_default:
-                self.scheduler.add_job(self._publish_guide, "interval", hours=4, max_instances=1, coalesce=True)
+            self.scheduler.add_job(
+                self._publish_guide, "cron", minute="*/10", timezone=timezone.utc,
+                next_run_time=datetime.now(timezone.utc), max_instances=1, coalesce=True,
+            )
             self.scheduler.start()
             print(f"[Start] Automatic generation interval: {self.generation_interval_seconds}s")
 
     def _publish_guide(self):
-        from app.editorial import publish
+        from app.editorial import HOUR_SECONDS, publish_hourly
         from app.repositories.exercise_repository import exercise_repository
         if self.queue.is_auto_generation_paused():
             return
+        slot = int(time.time()) // HOUR_SECONDS
+        if self.guide_slot != slot:
+            self.guide_slot = slot
+            self.rejected_guide_ids.clear()
         try:
-            publish(exercise_repository, exercise_service.client)
+            if publish_hourly(exercise_repository, exercise_service.client, slot=slot,
+                              paused=self.queue.is_auto_generation_paused, attempted=self.rejected_guide_ids):
+                TASK_RESULTS.labels("editorial_published").inc()
         except ValueError:
             TASK_RESULTS.labels("editorial_rejection").inc()
         except Exception:

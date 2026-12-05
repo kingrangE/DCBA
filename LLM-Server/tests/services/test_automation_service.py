@@ -1,6 +1,6 @@
 import json
 import pytest
-from unittest.mock import MagicMock
+from unittest.mock import ANY, MagicMock
 from app.models.exercise import Level, QueuedExerciseRequest
 from app.services.automation_service import AutomationService, automation_service, RedisQueue
 
@@ -78,7 +78,8 @@ def test_automatic_generation_uses_configured_interval(monkeypatch, mocker):
     scheduler.running = False
     service.start_producer()
     scheduler.add_job.assert_any_call(service._produce_job, "interval", seconds=600)
-    scheduler.add_job.assert_any_call(service._publish_guide, "interval", hours=4, max_instances=1, coalesce=True)
+    scheduler.add_job.assert_any_call(service._publish_guide, "cron", minute="*/10", timezone=ANY,
+                                      next_run_time=ANY, max_instances=1, coalesce=True)
     scheduler.start.assert_called_once()
 
 
@@ -88,7 +89,9 @@ def test_off_default_still_schedules_producer_to_allow_runtime_enable(monkeypatc
     scheduler = mocker.patch.object(service, "scheduler")
     scheduler.running = False
     service.start_producer()
-    scheduler.add_job.assert_called_once_with(service._produce_job, "interval", seconds=service.generation_interval_seconds)
+    scheduler.add_job.assert_any_call(service._produce_job, "interval", seconds=service.generation_interval_seconds)
+    scheduler.add_job.assert_any_call(service._publish_guide, "cron", minute="*/10", timezone=ANY,
+                                      next_run_time=ANY, max_instances=1, coalesce=True)
     scheduler.start.assert_called_once()
 
 
