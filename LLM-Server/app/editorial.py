@@ -137,7 +137,7 @@ def publish_hourly(repo, client, *, slot, paused, attempted):
         except ValueError as error:
             attempted.add(candidate["id"])
             reason = "invalid_model_output" if isinstance(error, ValidationError) else str(error).split(":", 1)[0]
-            logger.info("Guide candidate rejected: exercise_id=%s reason=%s", candidate["id"], reason)
+            logger.warning("Guide candidate rejected: exercise_id=%s reason=%s", candidate["id"], reason)
     raise ValueError("이번 회차에 검수를 통과한 가이드가 없습니다.")
 
 

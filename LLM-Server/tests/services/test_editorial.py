@@ -52,7 +52,7 @@ def test_only_revised_and_reviewed_guides_pass():
     with pytest.raises(ValueError, match="기발행"):
         prepare(writer([draft, revised, passed, {"accepted": False, "reason": "원인과 판단이 같다."}]), {}, archive)
     with pytest.raises(ValueError, match="바뀌지"):
-        prepare(writer([draft, draft]), {}, archive)
+        prepare(writer([draft, draft, draft]), {}, archive)
     with pytest.raises(ValueError, match="기술 검토"):
         prepare(writer([draft, revised, {"accepted": False, "reason": "문제와 원고의 내용이 다르다."}]), {}, [])
     with pytest.raises(ValueError, match="용어"):
