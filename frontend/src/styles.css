@@ -328,7 +328,7 @@ input[aria-invalid='true'] { border-color: var(--error); }
 .mail-settings fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
 .mail-fields { display: grid; gap: 1.5rem; }
 .mail-fields legend { margin-bottom: .625rem; padding: 0; font-weight: 750; }
-.settings-switch { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .875rem 1rem; border-radius: 14px; background: var(--paper); cursor: pointer; }
+label.settings-switch { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .875rem 1rem; border-radius: 14px; background: var(--paper); cursor: pointer; }
 .settings-switch small { display: block; margin-top: .125rem; overflow-wrap: anywhere; }
 .settings-switch input { appearance: none; position: relative; flex: none; width: 46px; min-height: 28px; margin: 0; padding: 0; border: 0; border-radius: 99px; background: #687587; cursor: pointer; }
 .settings-switch input:checked { background: var(--accent); }
