@@ -33,7 +33,7 @@ public class MailController {
     @GetMapping(value="/mail/unsubscribe/{token}", produces=MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> confirm(@PathVariable UUID token, CsrfToken csrf) {
         return page("학습 메일을 그만 받을까요?", """
-                <p>다시 받고 싶을 때는 마이페이지에서 받을 요일과 분야를 선택해 주세요.</p>
+                <p>다시 받고 싶을 때는 계정 설정에서 받을 요일과 분야를 선택해 주세요.</p>
                 <form method="post"><input type="hidden" name="%s" value="%s"><button>메일 수신 해지</button></form>
                 """.formatted(HtmlUtils.htmlEscape(csrf.getParameterName()), HtmlUtils.htmlEscape(csrf.getToken())));
     }
@@ -41,7 +41,7 @@ public class MailController {
     @PostMapping(value="/mail/unsubscribe/{token}", produces=MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> unsubscribe(@PathVariable UUID token) {
         subscriptions.unsubscribe(token);
-        return page("메일 수신 해지 요청을 처리했어요.", "<p><a href=\"/\">실무 CS 가이드 읽기</a></p>");
+        return page("메일 수신 해지 요청을 처리했어요.", "<p><a href=\"/guides/slow-writes.html\">실무 CS 가이드 읽기</a></p>");
     }
 
     private static ResponseEntity<String> page(String heading, String body) {

@@ -27,11 +27,6 @@ export function AuthProvider({ children }) {
       await api.logout()
       setUser(null)
     },
-    updateSlack: async (slackId) => {
-      const updatedUser = await api.updateSlack(slackId)
-      setUser(updatedUser)
-      return updatedUser
-    },
   }), [loading, user])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

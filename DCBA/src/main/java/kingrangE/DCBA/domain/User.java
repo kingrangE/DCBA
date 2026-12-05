@@ -26,20 +26,16 @@ public class User {
     @Column(updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(nullable = true)
-    private String slackId;
-
     @Column(length = 255, unique = true)
     private String googleSubject;
 
     @Column(length = 254)
     private String googleEmail;
 
-    public User(Long id, String name, String password, LocalDateTime createdAt, String slackId) {
+    public User(Long id, String name, String password, LocalDateTime createdAt) {
         this(name, password);
         this.id = id;
         this.createdAt = createdAt;
-        this.slackId = slackId;
     }
 
     public void connectGoogle(String subject, String email) {
@@ -51,10 +47,6 @@ public class User {
     public User(String name, String password) {
         this.name = name;
         this.password = password;
-    }
-
-    public void updateSlackId(String slackId) {
-        this.slackId = slackId;
     }
 
     @PrePersist
