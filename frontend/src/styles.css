@@ -361,8 +361,6 @@ label.settings-switch { display: flex; align-items: center; justify-content: spa
   cursor: pointer;
 }
 .mail-weekdays label:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
-.mail-days-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-.mail-days-heading .text-button { flex: none; color: var(--accent); padding-inline: .375rem; }
 .mail-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .25rem; }
 .mail-weekdays label { background: var(--paper); border-color: var(--line); }
 .mail-weekdays label:has(:checked) { background: var(--accent); color: white; border-color: var(--accent); }
