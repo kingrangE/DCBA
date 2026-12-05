@@ -36,8 +36,6 @@ h2 { font-size: 1.25rem; letter-spacing: -.025em; }
 .muted, .hero-copy { color: var(--muted); }
 .screen-loader { display: grid; min-height: 100dvh; place-items: center; }
 
-.wordmark { display: inline-flex; align-items: center; min-height: 44px; width: fit-content; color: var(--ink); font-size: 1.55rem; font-weight: 850; letter-spacing: -.075em; text-decoration: none; }
-.wordmark::after { content: '.' / ''; color: var(--accent); }
 .button, .pagination button {
   display: inline-flex;
   min-height: 44px;

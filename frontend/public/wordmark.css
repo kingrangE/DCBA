@@ -1,0 +1,23 @@
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  width: fit-content;
+  color: #191f28;
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: -.06em;
+  text-decoration: none;
+}
+
+.wordmark::before {
+  content: '';
+  box-sizing: border-box;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 6px solid #3182f6;
+  border-radius: 6px 11px 11px 6px;
+  transform: rotate(-8deg);
+}

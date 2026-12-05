@@ -22,9 +22,7 @@ a, button, summary { -webkit-tap-highlight-color: transparent; }
 .masthead { border-bottom: 1px solid var(--line); }
 .masthead nav { max-width: 64rem; padding: 0 24px; margin: auto; display: flex; align-items: center; justify-content: space-between; min-height: 68px; }
 .masthead nav div { display: flex; gap: 18px; align-items: center; }
-.masthead a, .masthead button { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; font-size: .9rem; font-weight: 650; color: var(--muted); }
-.masthead .wordmark { gap: 9px; font-size: 1.4rem; font-weight: 800; letter-spacing: -.06em; color: var(--ink); }
-.mark { height: 22px; width: 22px; border: 6px solid #3182f6; border-radius: 6px 11px 11px 6px; transform: rotate(-8deg); }
+.masthead a:not(.wordmark), .masthead button { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; font-size: .9rem; font-weight: 650; color: var(--muted); }
 .masthead button { padding: 0 14px; border: 0; border-radius: 12px; background: #eff5ff; color: var(--blue); cursor: pointer; }
 .masthead button:hover, summary:hover { background: #e1edff; }
 main { padding: 0 24px 64px; }
